@@ -1,4 +1,4 @@
-# Noa Ellsworth
+# Xinyuan Lan
 
 A full-screen portrait drawn from 66,000 soft glowing dots. The browser samples a 3D bust with a smooth, featureless face. Dots leave a ring and arc into place, a band of light crosses the portrait once, and the head turns to follow the cursor light.
 
