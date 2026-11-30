@@ -1,0 +1,252 @@
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-weight: 300 500;
+  font-display: swap;
+  src: url("https://fonts.gstatic.com/s/newsreader/v26/cY9AfjOCX1hbuyalUrK4397yjA.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("https://fonts.gstatic.com/s/geistmono/v6/or3nQ6H-1_WfwkMZI_qYFrcdmg.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2") format("woff2");
+}
+
+html {
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #0a0e11;
+}
+
+.scene {
+  position: fixed;
+  inset: -4%;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scene.show {
+  opacity: 1;
+}
+
+.scene img,
+.scene video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 62%;
+}
+
+.scene video {
+  opacity: 0;
+  transition: opacity 0.8s linear;
+}
+
+.scene video.on {
+  opacity: 1;
+}
+
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.wall.grabbing {
+  cursor: grabbing;
+}
+
+.lens {
+  position: absolute;
+  inset: -100vh 0;
+  transform-style: preserve-3d;
+}
+
+.ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+
+.card {
+  position: absolute;
+  top: -80px;
+  height: 160px;
+  transform-style: preserve-3d;
+  text-decoration: none;
+  color: inherit;
+  -webkit-user-drag: none;
+}
+
+.tilt,
+.face {
+  transform-style: preserve-3d;
+}
+
+.tilt {
+  position: absolute;
+  inset: 0;
+}
+
+.frame {
+  position: absolute;
+  inset: -9px;
+  border: 3px solid var(--world);
+  border-radius: 24px;
+  box-shadow: 0 40px 80px -30px var(--world);
+  clip-path: inset(0 100% 0 0 round 24px);
+  transition: clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card:hover .frame {
+  clip-path: inset(0 0 0 0 round 24px);
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0e2a3b;
+  box-shadow: 0 18px 36px -24px rgba(0, 0, 0, 0.45);
+  -webkit-box-reflect: below 10px linear-gradient(transparent 52%, rgba(255, 255, 255, 0.32));
+  backface-visibility: hidden;
+}
+
+.face.flip {
+  transform: rotateY(180deg);
+}
+
+.face img,
+.face video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.face video {
+  opacity: 0;
+  transition: opacity 0.4s linear;
+}
+
+.face video.on {
+  opacity: 1;
+}
+
+.chip {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1;
+  transition: opacity 0.3s;
+}
+
+.chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--world);
+}
+
+.card:hover .chip {
+  opacity: 0;
+}
+
+.label {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--world);
+  color: var(--on);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.05s;
+}
+
+.card:hover .label {
+  clip-path: inset(0 0 0 0);
+}
+
+.world {
+  flex: none;
+  font-family: "Geist Mono", ui-monospace, monospace;
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+
+.title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 22px;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arrow {
+  flex: none;
+  transform: translate(-6px, 6px);
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s;
+}
+
+.card:hover .arrow {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .scene video,
+  .face video,
+  .frame,
+  .label,
+  .arrow,
+  .chip {
+    transition: none;
+  }
+}

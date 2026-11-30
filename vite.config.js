@@ -1,4 +1,8 @@
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+
+const root = fileURLToPath(new URL(".", import.meta.url));
 
 const CDN = "https://cdn.jsdelivr.net/npm/three@0.170.0";
 
@@ -32,6 +36,10 @@ export default defineConfig({
   build: {
     modulePreload: false,
     rollupOptions: {
+      input: {
+        index: resolve(root, "index.html"),
+        ring: resolve(root, "ring.html"),
+      },
       external: threeExternal,
     },
   },
