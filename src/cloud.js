@@ -2,8 +2,7 @@ import * as THREE from "three";
 import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
 
 export const DOT_COUNT = 66000;
-const EDGE_EXTRA = 20000;
-const EDGE_NZ = 0.48;
+const EDGE_EXTRA = 48000;
 const CANDIDATES = DOT_COUNT * 5;
 const VOXEL = 0.022;
 const NEIGHBOR_R = 0.03;
@@ -313,13 +312,35 @@ export async function buildCloud(mesh) {
   }
 
   const chosenBust = new Set(bustIdx);
-  const edgePool = [];
+  const bin = 0.018;
+  const outerX = new Map();
+  const outerY = new Map();
+  const spare = [];
   for (let k = 0; k < otherIdx.length; k++) {
     const i = otherIdx[k];
     if (chosenBust.has(i)) continue;
-    if (Math.abs(candidateNor[i * 3 + 2]) < EDGE_NZ) edgePool.push(i);
+    const x = candidatePos[i * 3];
+    const y = candidatePos[i * 3 + 1];
+    const yb = Math.floor(y / bin);
+    const xb = Math.floor(x / bin);
+    const ax = Math.abs(x);
+    const px = outerX.get(yb);
+    if (px === undefined || ax > px) outerX.set(yb, ax);
+    const py = outerY.get(xb);
+    if (py === undefined || y > py) outerY.set(xb, y);
+    spare.push(i);
   }
-  const edgeIdx = pickSpread(edgePool, EDGE_EXTRA, 0.016, candidatePos, rng);
+  const edgePool = [];
+  for (let k = 0; k < spare.length; k++) {
+    const i = spare[k];
+    const x = candidatePos[i * 3];
+    const y = candidatePos[i * 3 + 1];
+    const ax = Math.abs(x);
+    const side = outerX.get(Math.floor(y / bin)) || 0;
+    const top = outerY.get(Math.floor(x / bin)) || 0;
+    if ((side > 0.05 && ax > side * 0.84) || (top > 0.15 && y > top - 0.035)) edgePool.push(i);
+  }
+  const edgeIdx = pickSpread(edgePool, EDGE_EXTRA, 0.012, candidatePos, rng);
   const total = DOT_COUNT + edgeIdx.length;
 
   await yieldThread();
