@@ -15,10 +15,9 @@ const counter = loaderEl.querySelector(".counter");
 const label = loaderEl.querySelector(".label");
 const circles = [...loaderEl.querySelectorAll("circle")];
 
-const INK = new THREE.Vector3(0.76, 0.79, 0.84);
+const INK = new THREE.Vector3(0xc9 / 255, 0xd4 / 255, 0xb8 / 255);
 const SAGE = new THREE.Vector3(0x7f / 255, 0xa8 / 255, 0xa3 / 255);
 const CREAM = new THREE.Vector3(0xf0 / 255, 0xe5 / 255, 0xc8 / 255);
-const DUST = new THREE.Vector3(0xc9 / 255, 0xd4 / 255, 0xb8 / 255);
 
 const bustVertex = /* glsl */ `
 attribute float aRand;
@@ -332,7 +331,7 @@ function startScene(cloud) {
     uTime: { value: 0 },
     uSize: { value: 22 },
     uOn: { value: reduced ? 1 : 0 },
-    uInk: { value: DUST },
+    uInk: { value: INK },
   };
   const dust = new THREE.Points(dustGeometry, pointsMaterial(dustUniforms, dustVertex, dustFragment));
   dust.frustumCulled = false;
