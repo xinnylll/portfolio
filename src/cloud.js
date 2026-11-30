@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
 
 export const DOT_COUNT = 66000;
-const EDGE_EXTRA = 8400;
-const EDGE_NZ = 0.36;
+const EDGE_EXTRA = 20000;
+const EDGE_NZ = 0.48;
 const CANDIDATES = DOT_COUNT * 5;
 const VOXEL = 0.022;
 const NEIGHBOR_R = 0.03;
