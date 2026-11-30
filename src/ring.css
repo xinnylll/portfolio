@@ -22,12 +22,12 @@
   src: url("https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2") format("woff2");
 }
 
-html {
+html:has(.scene) {
   color-scheme: dark;
 }
 
-html,
-body {
+html:has(.scene),
+html:has(.scene) body {
   margin: 0;
   height: 100%;
   overflow: hidden;
@@ -85,12 +85,14 @@ body {
   transform-style: preserve-3d;
 }
 
-.ring {
+.wall .ring {
   position: absolute;
   left: 50%;
   top: 50%;
   width: 0;
   height: 0;
+  transform: none;
+  overflow: visible;
   transform-style: preserve-3d;
 }
 
@@ -190,7 +192,7 @@ body {
   opacity: 0;
 }
 
-.label {
+.card .label {
   position: absolute;
   left: 12px;
   right: 12px;
@@ -244,7 +246,7 @@ body {
   .scene video,
   .face video,
   .frame,
-  .label,
+  .card .label,
   .arrow,
   .chip {
     transition: none;

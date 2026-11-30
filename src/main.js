@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCloud } from "./cloud.js";
+import { mountSurround } from "./orbit.js";
 import modelUrl from "./assets/portrait.glb?url";
 
 const FALLBACK_BYTES = 1.5 * 1024 * 1024;
@@ -9,6 +10,20 @@ const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const page = document.querySelector(".page");
 const stage = document.querySelector(".stage");
+const portfolio = document.querySelector(".tagline");
+let orbitOpen = false;
+portfolio.addEventListener("click", () => {
+  if (orbitOpen || page.dataset.phase !== "ready") return;
+  orbitOpen = true;
+  portfolio.setAttribute("aria-pressed", "true");
+  const orbit = document.getElementById("orbit");
+  orbit.hidden = false;
+  mountSurround(orbit, {
+    onSurrounded() {
+      page.dataset.view = "cards";
+    },
+  });
+});
 const loaderEl = document.querySelector(".loader");
 const counter = loaderEl.querySelector(".counter");
 const label = loaderEl.querySelector(".label");

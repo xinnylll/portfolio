@@ -82,6 +82,34 @@ body {
 .stage {
   position: absolute;
   inset: 0;
+  transition: opacity 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.orbit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.orbit .wall {
+  position: absolute;
+  z-index: auto;
+  background: none;
+}
+
+.page[data-view="cards"] .stage,
+.page[data-view="cards"] .hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page[data-view="cards"] {
+  cursor: default;
+}
+
+.page[data-view="cards"] .orbit {
+  pointer-events: auto;
 }
 
 .stage canvas {
@@ -132,6 +160,7 @@ body {
 .hint {
   margin: 0;
   position: absolute;
+  z-index: 6;
 }
 
 .counter {
@@ -216,8 +245,25 @@ body {
 
 .tagline {
   right: clamp(20px, 4vw, 64px);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-muted);
+  pointer-events: none;
+  cursor: pointer;
   transition-delay: 0.12s;
+}
+
+.page[data-phase="ready"] .tagline {
+  pointer-events: auto;
+}
+
+.tagline:hover,
+.tagline:focus-visible,
+.page[data-phase="ready"] .tagline:hover,
+.page[data-phase="ready"] .tagline:focus-visible {
+  color: var(--color-paper);
+  opacity: 1;
 }
 
 .page[data-phase="ready"] .name,
@@ -240,6 +286,11 @@ body {
 
 .page[data-phase="ready"] .hint {
   opacity: 0.45;
+  transform: translate(-50%, 0);
+}
+
+.page[data-view="cards"] .hint {
+  opacity: 0;
   transform: translate(-50%, 0);
 }
 
