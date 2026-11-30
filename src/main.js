@@ -14,9 +14,9 @@ const counter = loaderEl.querySelector(".counter");
 const label = loaderEl.querySelector(".label");
 const circles = [...loaderEl.querySelectorAll("circle")];
 
-const INK = new THREE.Vector3(0.45, 0.62, 1);
-const SAGE = new THREE.Vector3(0.78, 0.9, 1);
-const CREAM = new THREE.Vector3(0.9, 0.96, 1);
+const INK = new THREE.Vector3(0.7, 0.84, 1);
+const SAGE = new THREE.Vector3(0.86, 0.94, 1);
+const CREAM = new THREE.Vector3(0.94, 0.97, 1);
 
 const bustVertex = /* glsl */ `
 attribute float aRand;

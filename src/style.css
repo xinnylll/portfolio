@@ -24,10 +24,10 @@
 
 :root {
   --color-night: #000000;
-  --color-paper: #e8eef8;
-  --color-dots: #8eafff;
-  --color-tech: #6d8cff;
-  --color-muted: #8b9bb8;
+  --color-paper: #f4f7fc;
+  --color-dots: #c5d6ff;
+  --color-tech: #a9c0ff;
+  --color-muted: #b7c4d8;
   --color-surface: #fff;
   --color-ink: #111;
   --color-line: #1111111a;
