@@ -23,11 +23,11 @@
 }
 
 :root {
-  --color-night: #0f110d;
-  --color-paper: #f0e5c8;
-  --color-dots: #c9d4b8;
-  --color-tech: #7fa8a3;
-  --color-muted: #7f8a6a;
+  --color-night: #000000;
+  --color-paper: #e8eef8;
+  --color-dots: #8eafff;
+  --color-tech: #6d8cff;
+  --color-muted: #8b9bb8;
   --color-surface: #fff;
   --color-ink: #111;
   --color-line: #1111111a;

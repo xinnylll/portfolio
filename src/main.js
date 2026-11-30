@@ -14,9 +14,9 @@ const counter = loaderEl.querySelector(".counter");
 const label = loaderEl.querySelector(".label");
 const circles = [...loaderEl.querySelectorAll("circle")];
 
-const INK = new THREE.Vector3(0xc9 / 255, 0xd4 / 255, 0xb8 / 255);
-const SAGE = new THREE.Vector3(0x7f / 255, 0xa8 / 255, 0xa3 / 255);
-const CREAM = new THREE.Vector3(0xf0 / 255, 0xe5 / 255, 0xc8 / 255);
+const INK = new THREE.Vector3(0.45, 0.62, 1);
+const SAGE = new THREE.Vector3(0.78, 0.9, 1);
+const CREAM = new THREE.Vector3(0.9, 0.96, 1);
 
 const bustVertex = /* glsl */ `
 attribute float aRand;
@@ -263,7 +263,7 @@ function startScene(cloud) {
     antialias: false,
     powerPreference: "high-performance",
   });
-  renderer.setClearColor(0x0f110d, 1);
+  renderer.setClearColor(0x000000, 1);
   stage.appendChild(renderer.domElement);
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
