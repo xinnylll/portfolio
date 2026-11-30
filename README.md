@@ -13,4 +13,10 @@ The dev server prints a local address. The page streams the model, so the loader
 
 `npm run build` writes a static site to `dist/`. `npm run preview` serves that build.
 
+## Published site
+
+Pushes to `main` build the page and publish it with GitHub Pages:
+
+https://xinnylll.github.io/noa-ellsworth/
+
 The portrait loads three.js 0.170.0 and the bust from the network. Nothing is installed behind an account, and reduced motion skips the flight, the shine, and the head turn.
