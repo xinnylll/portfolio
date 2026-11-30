@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { buildCloud } from "./cloud.js";
+import modelUrl from "./assets/portrait.glb?url";
 
-const MODEL_URL =
-  "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261115_071021_742152ba-5554-4270-9dc5-286bcff36a1a.glb";
 const FALLBACK_BYTES = 1.5 * 1024 * 1024;
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -38,7 +37,6 @@ varying float vBright;
 varying float vAlpha;
 varying float vShine;
 varying float vGlint;
-varying float vLens;
 
 vec3 rotX(vec3 p, float a) {
   float c = cos(a);
@@ -98,11 +96,7 @@ void main() {
   b += thin * (0.26 + key * 0.3);
 
   float leaf = step(1.5, aPart) * (1.0 - step(2.5, aPart));
-  float visor = step(2.5, aPart);
-  float lens = step(3.5, aPart);
   b *= mix(1.0, 0.9, leaf);
-  b *= mix(1.0, 0.78, visor);
-  b *= mix(1.0, 0.7, lens);
   b *= 0.7 + r2 * 0.5;
 
   float glint = 0.0;
@@ -119,7 +113,6 @@ void main() {
   vAlpha = mix(0.75, 1.0, e);
   vShine = shine;
   vGlint = glint;
-  vLens = lens;
 
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) / max(-mv.z, 0.001);
@@ -136,7 +129,6 @@ varying float vBright;
 varying float vAlpha;
 varying float vShine;
 varying float vGlint;
-varying float vLens;
 
 void main() {
   vec2 q = gl_PointCoord - vec2(0.5);
@@ -144,7 +136,6 @@ void main() {
   if (r > 0.5) discard;
   float alpha = exp(-16.0 * r * r) * vAlpha;
   vec3 ink = mix(uInk, uCream, vShine * 0.6);
-  ink = mix(ink, uBlue, vLens * 0.6);
   ink = mix(ink, uBlue, vGlint * 0.7);
   gl_FragColor = vec4(ink * vBright, alpha);
 }
@@ -228,7 +219,7 @@ function delay(ms) {
 }
 
 async function loadBuffer(onProgress) {
-  const response = await fetch(MODEL_URL);
+  const response = await fetch(modelUrl);
   if (!response.ok) throw new Error("load");
   if (!response.body) {
     const buffer = await response.arrayBuffer();

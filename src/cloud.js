@@ -5,15 +5,6 @@ export const DOT_COUNT = 66000;
 const CANDIDATES = DOT_COUNT * 5;
 const VOXEL = 0.022;
 const NEIGHBOR_R = 0.03;
-const VISOR_W = 0.215;
-const CLEARANCE = 0.028;
-const FRAME_TOP = 950;
-const FRAME_LOWER = 380;
-const FRAME_ENDS = 70;
-const LENS_COUNT = 1500;
-const ARM_COUNT = 70;
-const VISOR_COUNT = FRAME_TOP + FRAME_LOWER + FRAME_ENDS * 2 + LENS_COUNT + ARM_COUNT * 2;
-
 function mulberry32(seed) {
   let a = seed >>> 0;
   return function rng() {
@@ -39,17 +30,6 @@ function isLeaf(x, y, z) {
   return dx * dx + dz * dz > 0.035;
 }
 
-function topEdge(x) {
-  const u = x / VISOR_W;
-  return 0.378 - 0.022 * u * u;
-}
-
-function lowerEdge(x) {
-  const u = x / VISOR_W;
-  const nose = Math.exp(-((x / 0.034) ** 2));
-  return 0.282 + 0.032 * nose + 0.026 * u * u * u * u;
-}
-
 function yieldThread() {
   return new Promise((resolve) => {
     setTimeout(resolve, 0);
@@ -63,75 +43,6 @@ function shuffle(list, rng) {
     list[i] = list[j];
     list[j] = swap;
   }
-}
-
-function buildFaceMap(pos, nor, count) {
-  const cells = new Map();
-  for (let i = 0; i < count; i++) {
-    const x = pos[i * 3];
-    const y = pos[i * 3 + 1];
-    const z = pos[i * 3 + 2];
-    const nz = nor[i * 3 + 2];
-    if (nz < 0.2 || x < -0.32 || x > 0.32 || y < 0.2 || y > 0.45) continue;
-    const key = pack(Math.floor(x / 0.01), Math.floor(y / 0.01), 0);
-    const prev = cells.get(key);
-    if (prev === undefined || z > prev) cells.set(key, z);
-  }
-
-  function heightAt(x, y) {
-    const ix = Math.floor(x / 0.01);
-    const iy = Math.floor(y / 0.01);
-    let best = -Infinity;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const value = cells.get(pack(ix + dx, iy + dy, 0));
-        if (value !== undefined && value > best) best = value;
-      }
-    }
-    return best;
-  }
-
-  function maxHeight(x0, x1, y0, y1, step) {
-    let best = -Infinity;
-    const xSteps = Math.max(1, Math.round((x1 - x0) / step));
-    const ySteps = Math.max(1, Math.round((y1 - y0) / step));
-    for (let iy = 0; iy <= ySteps; iy++) {
-      const y = y0 + ((y1 - y0) * iy) / ySteps;
-      for (let ix = 0; ix <= xSteps; ix++) {
-        const x = x0 + ((x1 - x0) * ix) / xSteps;
-        const h = heightAt(x, y);
-        if (h > best) best = h;
-      }
-    }
-    return best;
-  }
-
-  return { heightAt, maxHeight };
-}
-
-function fitVisor(face) {
-  const nose = face.maxHeight(-0.06, 0.06, 0.3, 0.36, 0.005);
-  const front = Number.isFinite(nose) ? nose + CLEARANCE : 0.42;
-  let wrap = Infinity;
-  const steps = Math.round((VISOR_W * 2) / 0.01);
-  for (let i = 0; i <= steps; i++) {
-    const x = -VISOR_W + (VISOR_W * 2 * i) / steps;
-    if (Math.abs(x) < 0.05) continue;
-    const y0 = lowerEdge(x);
-    const y1 = topEdge(x);
-    const need = face.maxHeight(x, x, Math.min(y0, y1), Math.max(y0, y1), 0.005);
-    if (!Number.isFinite(need)) continue;
-    const value = (front - need - 0.7 * CLEARANCE) / (x * x);
-    if (value < wrap) wrap = value;
-  }
-  if (!Number.isFinite(wrap) || wrap <= 0) wrap = 2.4;
-  return { front, wrap };
-}
-
-function visorNormal(wrap, x) {
-  const nx = 2 * wrap * x;
-  const len = Math.hypot(nx, 1);
-  return [nx / len, 0, 1 / len];
 }
 
 function buildHash(pos, count, cell) {
@@ -165,7 +76,7 @@ function sumCapped(counts, cap) {
   return sum;
 }
 
-async function shadeDots(model, normals, parts, candidatePos) {
+async function shadeDots(model, normals, candidatePos) {
   const half = CANDIDATES >> 1;
   const grid = buildHash(candidatePos, half, NEIGHBOR_R);
   const raw = new Float32Array(DOT_COUNT);
@@ -255,115 +166,10 @@ function writeDot(model, normals, parts, index, x, y, z, nx, ny, nz, part) {
   parts[index] = part;
 }
 
-function pushVisor(model, normals, parts, cursor, rng, front, wrap) {
-  const lensZ = (x) => front - wrap * x * x;
-  const jitter = (amount) => (rng() - 0.5) * 2 * amount;
-  let index = cursor;
-
-  for (let i = 0; i < FRAME_TOP; i++) {
-    const x = -VISOR_W + rng() * VISOR_W * 2;
-    const y = topEdge(x) - rng() ** 2 * 0.016;
-    const z = lensZ(x) + 0.004;
-    const n = visorNormal(wrap, x);
-    writeDot(model, normals, parts, index++, x + jitter(0.001), y, z + jitter(0.001), n[0], n[1], n[2], 3);
-  }
-
-  for (let i = 0; i < FRAME_LOWER; i++) {
-    const x = -VISOR_W + rng() * VISOR_W * 2;
-    const y = lowerEdge(x) + jitter(0.0025);
-    const z = lensZ(x) + 0.002;
-    const n = visorNormal(wrap, x);
-    writeDot(model, normals, parts, index++, x, y, z + jitter(0.001), n[0], n[1], n[2], 3);
-  }
-
-  for (const side of [-1, 1]) {
-    const xEdge = side * VISOR_W;
-    const y0 = lowerEdge(xEdge);
-    const y1 = topEdge(xEdge);
-    const zEdge = lensZ(xEdge);
-    const n = visorNormal(wrap, xEdge);
-    for (let i = 0; i < FRAME_ENDS; i++) {
-      const y = y0 + rng() * (y1 - y0);
-      writeDot(
-        model,
-        normals,
-        parts,
-        index++,
-        xEdge + jitter(0.003),
-        y,
-        zEdge + jitter(0.002),
-        n[0],
-        n[1],
-        n[2],
-        3,
-      );
-    }
-  }
-
-  for (let i = 0; i < LENS_COUNT; i++) {
-    const x = -VISOR_W + rng() * VISOR_W * 2;
-    const y = lowerEdge(x) + rng() * (topEdge(x) - lowerEdge(x));
-    const z = lensZ(x) + jitter(0.0015);
-    const n = visorNormal(wrap, x);
-    writeDot(model, normals, parts, index++, x, y, z, n[0], n[1], n[2], 4);
-  }
-
-  for (const side of [-1, 1]) {
-    const x0 = side * VISOR_W;
-    const y0 = topEdge(x0) - 0.008;
-    const z0 = lensZ(x0);
-    for (let i = 0; i < ARM_COUNT; i++) {
-      const t = rng();
-      const x = x0 + side * 0.03 * t + jitter(0.002);
-      const y = y0 + jitter(0.004);
-      const z = z0 - 0.15 * t + jitter(0.002);
-      const n = visorNormal(wrap, x);
-      writeDot(model, normals, parts, index++, x, y, z, n[0], n[1], n[2], 3);
-    }
-  }
-
-  return index;
-}
-
-function clamp01(value) {
-  if (value < 0) return 0;
-  if (value > 1) return 1;
-  return value;
-}
-
-// Keep Noa's hair, and widen the cheeks, soften the jaw, and shorten the chin
-// so the smooth face reads as a rounder oval.
-function reshapeFace(geometry) {
-  const position = geometry.getAttribute("position");
-  const arr = position.array;
-  for (let i = 0; i < position.count; i++) {
-    const x = arr[i * 3];
-    const y = arr[i * 3 + 1];
-    const z = arr[i * 3 + 2];
-    const dx = x / 0.22;
-    const dy = (y - 0.32) / 0.3;
-    const dz = (z - 0.3) / 0.2;
-    let influence = Math.exp(-(dx * dx + dy * dy + dz * dz) * 0.55);
-    influence *= clamp01((0.6 - y) / 0.08);
-    influence *= clamp01((0.28 - Math.abs(x)) / 0.06);
-    const t = clamp01((y - 0.08) / (0.52 - 0.08));
-    const cheek = Math.exp(-(((t - 0.4) / 0.2) ** 2));
-    const low = Math.exp(-(((t - 0.08) / 0.14) ** 2));
-    const widen = 0.34 * cheek + 0.3 * low;
-    const lift = Math.max(0, 0.55 - t) ** 1.3;
-    arr[i * 3] = x * (1 + widen * influence);
-    arr[i * 3 + 1] = y + influence * (0.07 * lift);
-    arr[i * 3 + 2] = z + influence * (0.02 * cheek - 0.012 * low);
-  }
-  position.needsUpdate = true;
-  geometry.computeVertexNormals();
-}
-
 export async function buildCloud(mesh) {
   mesh.updateWorldMatrix(true, false);
   const geometry = mesh.geometry.clone();
   geometry.applyMatrix4(mesh.matrixWorld);
-  reshapeFace(geometry);
 
   const rng = mulberry32(0x4e6f6121);
   const sampler = new MeshSurfaceSampler(new THREE.Mesh(geometry));
@@ -421,9 +227,8 @@ export async function buildCloud(mesh) {
     else otherIdx[otherCursor++] = i;
   }
 
-  let leafKeep = Math.floor(leafIdx.length * 0.6);
-  if (leafKeep + VISOR_COUNT > DOT_COUNT) leafKeep = DOT_COUNT - VISOR_COUNT;
-  const bustNeeded = DOT_COUNT - VISOR_COUNT - leafKeep;
+  const leafKeep = Math.min(DOT_COUNT, Math.floor(leafIdx.length * 0.6));
+  const bustNeeded = DOT_COUNT - leafKeep;
 
   const voxelCounts = new Map();
   for (let k = 0; k < otherIdx.length; k++) {
@@ -469,7 +274,7 @@ export async function buildCloud(mesh) {
       if (!chosen.has(i)) bustIdx.push(i);
     }
   }
-  if (bustIdx.length + leafKeep + VISOR_COUNT !== DOT_COUNT) {
+  if (bustIdx.length + leafKeep !== DOT_COUNT) {
     throw new Error("dot count");
   }
 
@@ -513,12 +318,9 @@ export async function buildCloud(mesh) {
     );
   }
 
-  const face = buildFaceMap(candidatePos, candidateNor, CANDIDATES);
-  const { front, wrap } = fitVisor(face);
-  cursor = pushVisor(model, normals, parts, cursor, rng, front, wrap);
   if (cursor !== DOT_COUNT) throw new Error("dot count");
 
-  const shade = await shadeDots(model, normals, parts, candidatePos);
+  const shade = await shadeDots(model, normals, candidatePos);
 
   const position = new Float32Array(DOT_COUNT * 3);
   const aRand = new Float32Array(DOT_COUNT);
@@ -551,8 +353,6 @@ export async function buildCloud(mesh) {
     glintMin,
     glintMax,
     count: DOT_COUNT,
-    front,
-    wrap,
     leafKeep,
   };
 }

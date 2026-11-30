@@ -1,6 +1,6 @@
 # Noa Ellsworth
 
-A full-screen portrait of a fictional botanist, drawn entirely from 66,000 soft glowing dots. The bust is sampled in the browser from a single untextured model. Dots leave a ring and arc into place, a band of light crosses her once, and after that the cursor is the light: it brightens whatever it is near, and her head turns to follow.
+A full-screen portrait drawn from 66,000 soft glowing dots. The browser samples a 3D bust with a smooth, featureless face. Dots leave a ring and arc into place, a band of light crosses the portrait once, and the head turns to follow the cursor light.
 
 ## Run it
 
@@ -15,8 +15,6 @@ The dev server prints a local address. The page streams the model, so the loader
 
 ## Published site
 
-Pushes to `main` build the page and publish it with GitHub Pages:
+Pushes to `main` build and publish the [GitHub Pages site](https://xinnylll.github.io/noa-ellsworth/).
 
-https://xinnylll.github.io/noa-ellsworth/
-
-The portrait loads three.js 0.170.0 and the bust from the network. Nothing is installed behind an account, and reduced motion skips the flight, the shine, and the head turn.
+Vite bundles the portrait model with the site. Three.js 0.170.0 loads from jsDelivr. Reduced motion skips the flight, the shine, and the head turn.
