@@ -273,7 +273,7 @@ function startScene(cloud) {
   const bustUniforms = {
     uTime: { value: 0 },
     uAssemble: { value: reduced ? 1 : 0 },
-    uSize: { value: 26 },
+    uSize: { value: 11 },
     uGlint: { value: -9 },
     uShine: { value: 99 },
     uHead: { value: new THREE.Vector2(0, 0) },
@@ -342,7 +342,7 @@ function startScene(cloud) {
     camera.position.set(0, -0.15, distance);
     camera.lookAt(target);
     camera.updateProjectionMatrix();
-    bustUniforms.uSize.value = 26 * dpr;
+    bustUniforms.uSize.value = 11 * dpr;
     lightUniforms.uSize.value = 240 * dpr;
     dustUniforms.uSize.value = 22 * dpr;
     bustUniforms.uRingRadius.value = 92 * ((2 * distance * tan15) / height);
