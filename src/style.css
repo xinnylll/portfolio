@@ -294,6 +294,12 @@ body {
   transform: translate(-50%, 0);
 }
 
+.page[data-view="cards"] .name,
+.page[data-view="cards"] .tagline {
+  top: 72px;
+  transform: none;
+}
+
 @media (max-width: 700px) {
   .name,
   .tagline {

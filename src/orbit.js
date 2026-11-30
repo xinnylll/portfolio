@@ -50,7 +50,10 @@ export function mountSurround(host, { onSurrounded } = {}) {
 
   let released = false;
   let holdArmed = false;
+  let expanding = false;
   let formation = 0;
+  let expansion = 0;
+  let expandAt = 0;
   let formLock = false;
   const started = performance.now();
   let rotTarget = 0;
@@ -71,6 +74,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
   if (reduce.matches) {
     formLock = true;
     formation = 1;
+    expansion = 1;
     releasePerson();
   }
 
@@ -82,7 +86,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
   window.addEventListener(
     "wheel",
     (event) => {
-      if (!released || event.ctrlKey || event.metaKey) return;
+      if (expansion < 1 || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       let delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
       if (event.deltaMode === 1) delta *= 16;
@@ -93,7 +97,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
   );
 
   wall.addEventListener("pointerdown", (event) => {
-    if (!released) return;
+    if (expansion < 1) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     if (event.pointerType === "touch" && event.target.closest(".card")) return;
     dragging = true;
@@ -136,10 +140,15 @@ export function mountSurround(host, { onSurrounded } = {}) {
     const k = Math.min(dt / 16.67, 3);
 
     if (!reduce.matches && !formLock) formation = clamp((now - started) / 1800, 0, 1);
-    if (!holdArmed && formation >= 1) {
+    if (!holdArmed && formation >= 1 && !reduce.matches) {
       holdArmed = true;
-      if (!released) window.setTimeout(releasePerson, reduce.matches ? 0 : 700);
+      window.setTimeout(() => {
+        expandAt = performance.now();
+        expanding = true;
+        releasePerson();
+      }, 700);
     }
+    if (expanding) expansion = easeLevel(clamp((now - expandAt) / 1900, 0, 1));
 
     frameCount += 1;
     if (frameCount % 3 === 0 && pointerX >= 0) {
@@ -147,7 +156,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
       overCard = !!(hit && hit.closest(".card"));
     }
 
-    if (!dragging && !reduce.matches && released) {
+    if (!dragging && !reduce.matches && expansion >= 1) {
       rotTarget += (overCard ? 0.08 : 0.22) * k;
     }
     if (reduce.matches) {
@@ -162,21 +171,46 @@ export function mountSurround(host, { onSurrounded } = {}) {
   }
 
   function layout() {
-    const frame = surroundFrame();
-    lens.style.perspective = `${frame.perspective}px`;
-    lens.style.perspectiveOrigin = "50% 50%";
-    ring.style.top = "47%";
-    ring.style.transform = `rotateX(${frame.tilt}deg)`;
+    const e = expansion;
+    const tilt = -22 * (1 - e);
+    const roll = -20 * (1 - e);
+    const tiltRad = (tilt * Math.PI) / 180;
+    const startRadius = innerWidth < 700 ? 420 : 640;
+    const radius = startRadius + (1800 - startRadius) * e;
+    const anchorY =
+      -radius * Math.sin(tiltRad) + startRadius * Math.sin((-22 * Math.PI) / 180) * (1 - e);
+    const perspective = 1000 + (760 - 1000) * e;
+    const cardScale = 0.52 + 1.78 * e * e;
+    const phone = innerWidth <= 820;
+    const surroundA = phone ? 0.72 : Math.min(1.05, (innerWidth - 32) / 1240, (0.66 * innerHeight) / 800);
+    const finalA = phone ? 0.8 : innerHeight <= 760 ? 0.9 : 1.1;
+    const A = surroundA + (finalA - surroundA) * e;
+    const introOff = 0.46 * innerHeight - innerHeight / 2;
+    const introOffset = introOff * (1 - e) + anchorY * A;
+    const introX = 160 * Math.sin((roll * Math.PI) / 180) * A;
+    const flat = e > 0.98;
+
+    lens.style.perspective = `${perspective * A}px`;
+    lens.style.perspectiveOrigin = `50% calc(50% + ${introOff * (1 - e)}px)`;
+    ring.style.top = "50%";
+    ring.style.transform = `translate3d(${introX}px, ${introOffset}px, 0) rotateZ(${roll}deg) rotateX(${tilt}deg) scale3d(${A}, ${A}, ${A})`;
 
     for (let slot = 0; slot < N; slot += 1) {
       const card = cards[slot];
       const angle = slotAngle(slot, rot.x);
-      const placed = placeCard(angle, formation, frame.radius);
+      const placed = placeCard(angle, formation, radius);
+      const hidden =
+        placed.z * Math.cos(tiltRad) >= perspective - 70 || (flat && Math.abs(angle) > 96);
       card.el.style.opacity = String(placed.appear);
-      card.el.style.visibility = "visible";
-      card.el.style.pointerEvents = released ? "auto" : "none";
-      card.el.style.transform = `translate3d(${placed.x}px, 0, ${placed.z}px) rotateY(${placed.yaw}deg) scale(${frame.cardScale})`;
-      card.face.classList.toggle("flip", placed.z > frame.radius * 0.2);
+      card.el.style.visibility = hidden ? "hidden" : "visible";
+      card.el.style.pointerEvents = flat ? "auto" : "none";
+      card.el.style.transform = `translate3d(${placed.x}px, 0, ${placed.z}px) rotateY(${placed.yaw}deg) scale(${cardScale})`;
+      card.face.classList.toggle("flip", placed.z > (radius * radius) / perspective);
+      if (hidden) {
+        card.targetRx = 0;
+        card.targetRy = 0;
+        card.targetTz = 0;
+      }
       const step = 0.0167;
       if (!reduce.matches) {
         spring(card.rx, card.targetRx, 180, 24, 1, step);
@@ -265,19 +299,6 @@ export function mountSurround(host, { onSurrounded } = {}) {
   }
 }
 
-function surroundFrame() {
-  const w = innerWidth;
-  const h = innerHeight;
-  const radius = w < 700 ? w * 0.62 : Math.min(w * 0.34, h * 0.5);
-  const cardScale = w < 700 ? 0.42 : clamp(h / 1600, 0.5, 0.64);
-  return {
-    radius,
-    cardScale,
-    tilt: -68,
-    perspective: Math.max(radius * 3.2, 900),
-  };
-}
-
 function syncVideo(card, angle) {
   const play = Math.abs(angle) <= 70 && document.visibilityState === "visible" && !reduce.matches;
   if (!play) {
@@ -329,6 +350,32 @@ function mod(value, size) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+const easeLevel = cubicBezier(0.5, 0, 0.15, 1);
+
+function cubicBezier(x1, y1, x2, y2) {
+  const cx = 3 * x1;
+  const bx = 3 * (x2 - x1) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  const sampleX = (t) => ((ax * t + bx) * t + cx) * t;
+  const sampleY = (t) => ((ay * t + by) * t + cy) * t;
+  const slopeX = (t) => (3 * ax * t + 2 * bx) * t + cx;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 6; i += 1) {
+      const delta = sampleX(t) - x;
+      const slope = slopeX(t);
+      if (Math.abs(delta) < 1e-5 || Math.abs(slope) < 1e-6) break;
+      t -= delta / slope;
+    }
+    return sampleY(clamp(t, 0, 1));
+  };
 }
 
 function proxied(url, width) {
