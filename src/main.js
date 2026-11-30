@@ -15,9 +15,10 @@ const counter = loaderEl.querySelector(".counter");
 const label = loaderEl.querySelector(".label");
 const circles = [...loaderEl.querySelectorAll("circle")];
 
-const SILVER = new THREE.Vector3(0.76, 0.79, 0.84);
-const STEEL = new THREE.Vector3(0.68, 0.74, 0.82);
-const HIGHLIGHT = new THREE.Vector3(0.96, 0.97, 0.99);
+const INK = new THREE.Vector3(0.76, 0.79, 0.84);
+const SAGE = new THREE.Vector3(0x7f / 255, 0xa8 / 255, 0xa3 / 255);
+const CREAM = new THREE.Vector3(0xf0 / 255, 0xe5 / 255, 0xc8 / 255);
+const DUST = new THREE.Vector3(0xc9 / 255, 0xd4 / 255, 0xb8 / 255);
 
 const bustVertex = /* glsl */ `
 attribute float aRand;
@@ -128,9 +129,9 @@ void main() {
 `;
 
 const bustFragment = /* glsl */ `
-uniform vec3 uSilver;
-uniform vec3 uSteel;
-uniform vec3 uHighlight;
+uniform vec3 uInk;
+uniform vec3 uBlue;
+uniform vec3 uCream;
 
 varying float vBright;
 varying float vAlpha;
@@ -143,10 +144,10 @@ void main() {
   float r = length(q);
   if (r > 0.5) discard;
   float alpha = exp(-16.0 * r * r) * vAlpha;
-  vec3 silver = mix(uSilver, uHighlight, vShine * 0.6);
-  silver = mix(silver, uSteel, vLens * 0.6);
-  silver = mix(silver, uHighlight, vGlint * 0.7);
-  gl_FragColor = vec4(silver * vBright, alpha);
+  vec3 ink = mix(uInk, uCream, vShine * 0.6);
+  ink = mix(ink, uBlue, vLens * 0.6);
+  ink = mix(ink, uBlue, vGlint * 0.7);
+  gl_FragColor = vec4(ink * vBright, alpha);
 }
 `;
 
@@ -191,7 +192,7 @@ void main() {
 
 const dustFragment = /* glsl */ `
 uniform float uOn;
-uniform vec3 uSilver;
+uniform vec3 uInk;
 varying float vRand;
 
 void main() {
@@ -200,7 +201,7 @@ void main() {
   if (r > 0.5) discard;
   float alpha = exp(-16.0 * r * r);
   float bright = (0.1 + vRand * 0.18) * uOn;
-  gl_FragColor = vec4(uSilver * bright, alpha);
+  gl_FragColor = vec4(uInk * bright, alpha);
 }
 `;
 
@@ -289,9 +290,9 @@ function startScene(cloud) {
     uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
     uRingCenter: { value: new THREE.Vector3(0, -0.15, 0) },
     uRingRadius: { value: 1 },
-    uSilver: { value: SILVER },
-    uSteel: { value: STEEL },
-    uHighlight: { value: HIGHLIGHT },
+    uInk: { value: INK },
+    uBlue: { value: SAGE },
+    uCream: { value: CREAM },
   };
   const bustGeometry = new THREE.BufferGeometry();
   bustGeometry.setAttribute("position", new THREE.BufferAttribute(cloud.position, 3));
@@ -331,7 +332,7 @@ function startScene(cloud) {
     uTime: { value: 0 },
     uSize: { value: 22 },
     uOn: { value: reduced ? 1 : 0 },
-    uSilver: { value: SILVER },
+    uInk: { value: DUST },
   };
   const dust = new THREE.Points(dustGeometry, pointsMaterial(dustUniforms, dustVertex, dustFragment));
   dust.frustumCulled = false;
