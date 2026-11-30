@@ -492,7 +492,7 @@ async function main() {
     });
     if (!mesh) throw new Error("mesh");
     const cloud = await buildCloud(mesh);
-    if (cloud.count !== 66000) throw new Error("count");
+    if (cloud.count < 66000) throw new Error("count");
     setProgress(1);
     if (!reduced) await delay(380);
     startScene(cloud);

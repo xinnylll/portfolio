@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
 
 export const DOT_COUNT = 66000;
+const EDGE_EXTRA = 4200;
+const EDGE_NZ = 0.36;
 const CANDIDATES = DOT_COUNT * 5;
 const VOXEL = 0.022;
 const NEIGHBOR_R = 0.03;
@@ -76,14 +78,14 @@ function sumCapped(counts, cap) {
   return sum;
 }
 
-async function shadeDots(model, normals, candidatePos) {
+async function shadeDots(model, normals, candidatePos, count) {
   const half = CANDIDATES >> 1;
   const grid = buildHash(candidatePos, half, NEIGHBOR_R);
-  const raw = new Float32Array(DOT_COUNT);
-  const neighborCount = new Int32Array(DOT_COUNT);
+  const raw = new Float32Array(count);
+  const neighborCount = new Int32Array(count);
   const r2 = NEIGHBOR_R * NEIGHBOR_R;
 
-  for (let i = 0; i < DOT_COUNT; i++) {
+  for (let i = 0; i < count; i++) {
     if (i > 0 && i % 8000 === 0) await yieldThread();
     const x = model[i * 3];
     const y = model[i * 3 + 1];
@@ -140,8 +142,8 @@ async function shadeDots(model, normals, candidatePos) {
       : (sortedCounts[mid - 1] + sortedCounts[mid]) * 0.5;
   const thinDenom = 0.55 * median;
 
-  const shade = new Float32Array(DOT_COUNT * 2);
-  for (let i = 0; i < DOT_COUNT; i++) {
+  const shade = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
     let ridge = raw[i] / p90;
     if (ridge > 1) ridge = 1;
     else if (ridge < -1) ridge = -1;
@@ -152,6 +154,38 @@ async function shadeDots(model, normals, candidatePos) {
     shade[i * 2 + 1] = thin;
   }
   return shade;
+}
+
+function pickSpread(indices, needed, cell, pos, rng) {
+  if (needed <= 0 || indices.length === 0) return [];
+  const buckets = new Map();
+  for (let k = 0; k < indices.length; k++) {
+    const i = indices[k];
+    const key = cellOf(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], cell);
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = [];
+      buckets.set(key, bucket);
+    }
+    bucket.push(i);
+  }
+  const keys = Array.from(buckets.keys());
+  shuffle(keys, rng);
+  const picked = [];
+  let pass = 0;
+  while (picked.length < needed) {
+    let added = false;
+    for (let k = 0; k < keys.length && picked.length < needed; k++) {
+      const bucket = buckets.get(keys[k]);
+      if (pass < bucket.length) {
+        picked.push(bucket[pass]);
+        added = true;
+      }
+    }
+    if (!added) break;
+    pass++;
+  }
+  return picked;
 }
 
 function writeDot(model, normals, parts, index, x, y, z, nx, ny, nz, part) {
@@ -278,11 +312,21 @@ export async function buildCloud(mesh) {
     throw new Error("dot count");
   }
 
+  const chosenBust = new Set(bustIdx);
+  const edgePool = [];
+  for (let k = 0; k < otherIdx.length; k++) {
+    const i = otherIdx[k];
+    if (chosenBust.has(i)) continue;
+    if (Math.abs(candidateNor[i * 3 + 2]) < EDGE_NZ) edgePool.push(i);
+  }
+  const edgeIdx = pickSpread(edgePool, EDGE_EXTRA, 0.016, candidatePos, rng);
+  const total = DOT_COUNT + edgeIdx.length;
+
   await yieldThread();
 
-  const model = new Float32Array(DOT_COUNT * 3);
-  const normals = new Float32Array(DOT_COUNT * 3);
-  const parts = new Float32Array(DOT_COUNT);
+  const model = new Float32Array(total * 3);
+  const normals = new Float32Array(total * 3);
+  const parts = new Float32Array(total);
   let cursor = 0;
 
   for (let k = 0; k < bustIdx.length; k++) {
@@ -318,15 +362,32 @@ export async function buildCloud(mesh) {
     );
   }
 
-  if (cursor !== DOT_COUNT) throw new Error("dot count");
+  for (let k = 0; k < edgeIdx.length; k++) {
+    const i = edgeIdx[k];
+    writeDot(
+      model,
+      normals,
+      parts,
+      cursor++,
+      candidatePos[i * 3],
+      candidatePos[i * 3 + 1],
+      candidatePos[i * 3 + 2],
+      candidateNor[i * 3],
+      candidateNor[i * 3 + 1],
+      candidateNor[i * 3 + 2],
+      0,
+    );
+  }
 
-  const shade = await shadeDots(model, normals, candidatePos);
+  if (cursor !== total) throw new Error("dot count");
 
-  const position = new Float32Array(DOT_COUNT * 3);
-  const aRand = new Float32Array(DOT_COUNT);
+  const shade = await shadeDots(model, normals, candidatePos, total);
+
+  const position = new Float32Array(total * 3);
+  const aRand = new Float32Array(total);
   let glintMin = Infinity;
   let glintMax = -Infinity;
-  for (let i = 0; i < DOT_COUNT; i++) {
+  for (let i = 0; i < total; i++) {
     const x = model[i * 3] * 2.8;
     const y = model[i * 3 + 1] * 2.8 - 0.68;
     const z = model[i * 3 + 2] * 2.8;
@@ -352,7 +413,7 @@ export async function buildCloud(mesh) {
     aPart: parts,
     glintMin,
     glintMax,
-    count: DOT_COUNT,
+    count: total,
     leafKeep,
   };
 }
