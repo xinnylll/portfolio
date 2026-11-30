@@ -325,11 +325,45 @@ function pushVisor(model, normals, parts, cursor, rng, front, wrap) {
   return index;
 }
 
+function clamp01(value) {
+  if (value < 0) return 0;
+  if (value > 1) return 1;
+  return value;
+}
+
+// Keep Noa's hair, and widen the cheeks, soften the jaw, and shorten the chin
+// so the smooth face reads as a rounder oval.
+function reshapeFace(geometry) {
+  const position = geometry.getAttribute("position");
+  const arr = position.array;
+  for (let i = 0; i < position.count; i++) {
+    const x = arr[i * 3];
+    const y = arr[i * 3 + 1];
+    const z = arr[i * 3 + 2];
+    const dx = x / 0.22;
+    const dy = (y - 0.32) / 0.3;
+    const dz = (z - 0.3) / 0.2;
+    let influence = Math.exp(-(dx * dx + dy * dy + dz * dz) * 0.55);
+    influence *= clamp01((0.6 - y) / 0.08);
+    influence *= clamp01((0.28 - Math.abs(x)) / 0.06);
+    const t = clamp01((y - 0.08) / (0.52 - 0.08));
+    const cheek = Math.exp(-(((t - 0.4) / 0.2) ** 2));
+    const low = Math.exp(-(((t - 0.08) / 0.14) ** 2));
+    const widen = 0.34 * cheek + 0.3 * low;
+    const lift = Math.max(0, 0.55 - t) ** 1.3;
+    arr[i * 3] = x * (1 + widen * influence);
+    arr[i * 3 + 1] = y + influence * (0.07 * lift);
+    arr[i * 3 + 2] = z + influence * (0.02 * cheek - 0.012 * low);
+  }
+  position.needsUpdate = true;
+  geometry.computeVertexNormals();
+}
+
 export async function buildCloud(mesh) {
   mesh.updateWorldMatrix(true, false);
   const geometry = mesh.geometry.clone();
   geometry.applyMatrix4(mesh.matrixWorld);
-  if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+  reshapeFace(geometry);
 
   const rng = mulberry32(0x4e6f6121);
   const sampler = new MeshSurfaceSampler(new THREE.Mesh(geometry));
