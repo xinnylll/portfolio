@@ -1,0 +1,55 @@
+import { defineConfig } from "vite";
+
+const CDN = "https://cdn.jsdelivr.net/npm/three@0.170.0";
+
+function cdnUrl(id) {
+  if (id === "three") return `${CDN}/build/three.module.js`;
+  const prefix = "three/addons/";
+  if (id.startsWith(prefix)) return `${CDN}/examples/jsm/${id.slice(prefix.length)}`;
+  return null;
+}
+
+const threeExternal = (id) => id === "three" || id.startsWith("three/");
+
+export default defineConfig({
+  server: {
+    host: "0.0.0.0",
+    port: 4731,
+    strictPort: true,
+  },
+  preview: {
+    host: "0.0.0.0",
+    port: 4731,
+    strictPort: true,
+  },
+  optimizeDeps: {
+    exclude: ["three"],
+  },
+  build: {
+    modulePreload: false,
+    rollupOptions: {
+      external: threeExternal,
+    },
+  },
+  plugins: [
+    {
+      name: "three-cdn-dev",
+      apply: "serve",
+      enforce: "pre",
+      resolveId(id) {
+        const url = cdnUrl(id);
+        if (!url) return null;
+        return { id: url, external: true };
+      },
+    },
+    {
+      name: "three-external-build",
+      apply: "build",
+      enforce: "pre",
+      resolveId(id) {
+        if (!threeExternal(id)) return null;
+        return { id, external: true };
+      },
+    },
+  ],
+});

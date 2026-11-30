@@ -1,0 +1,513 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { buildCloud } from "./cloud.js";
+
+const MODEL_URL =
+  "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261115_071021_742152ba-5554-4270-9dc5-286bcff36a1a.glb";
+const FALLBACK_BYTES = 1.5 * 1024 * 1024;
+
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const page = document.querySelector(".page");
+const stage = document.querySelector(".stage");
+const loaderEl = document.querySelector(".loader");
+const counter = loaderEl.querySelector(".counter");
+const label = loaderEl.querySelector(".label");
+const circles = [...loaderEl.querySelectorAll("circle")];
+
+const INK = new THREE.Vector3(0xc9 / 255, 0xd4 / 255, 0xb8 / 255);
+const SAGE = new THREE.Vector3(0x7f / 255, 0xa8 / 255, 0xa3 / 255);
+const CREAM = new THREE.Vector3(0xf0 / 255, 0xe5 / 255, 0xc8 / 255);
+
+const bustVertex = /* glsl */ `
+attribute float aRand;
+attribute vec2 aShade;
+attribute float aPart;
+
+uniform float uTime;
+uniform float uAssemble;
+uniform float uSize;
+uniform float uGlint;
+uniform float uShine;
+uniform vec2 uHead;
+uniform vec3 uLight;
+uniform vec3 uRingCenter;
+uniform float uRingRadius;
+
+varying float vBright;
+varying float vAlpha;
+varying float vShine;
+varying float vGlint;
+varying float vLens;
+
+vec3 rotX(vec3 p, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z);
+}
+
+vec3 rotY(vec3 p, float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+}
+
+void main() {
+  float head = smoothstep(-1.3, -0.6, position.y);
+  float angY = uHead.x * (0.25 + 0.75 * head);
+  float angX = uHead.y * head;
+
+  vec3 p = position - vec3(0.0, -1.0, 0.0);
+  vec3 nrm = normal;
+  p = rotY(rotX(p, angX), angY);
+  nrm = normalize(rotY(rotX(nrm, angX), angY));
+  p += vec3(0.0, -1.0, 0.0);
+  vec3 turned = p;
+
+  float r2 = fract(sin(aRand * 91.7) * 43758.5453);
+  p += nrm * sin(uTime * 1.4 + aRand * 60.0) * 0.006;
+  vec3 home = p;
+
+  float t = clamp((uAssemble - aRand * 0.45) / 0.55, 0.0, 1.0);
+  float e = t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
+  float ang = aRand * 6.283185307179586 - 1.5707963267948966;
+  float rad = uRingRadius * (1.0 + (r2 - 0.5) * 0.06);
+  vec3 start = uRingCenter + vec3(cos(ang) * rad, -sin(ang) * rad, 0.0);
+  vec3 arc = vec3(
+    sin(aRand * 40.0 + uTime * 0.3),
+    cos(aRand * 31.0),
+    0.9 + r2 * 1.4
+  ) * sin(e * 3.141592653589793) * 0.45;
+  p = mix(start, home, e) + arc;
+
+  vec3 toLight = uLight - p;
+  float dist2 = max(dot(toLight, toLight), 1e-6);
+  vec3 toLightN = toLight * inversesqrt(dist2);
+  float lit = max(dot(nrm, toLightN), 0.0) / (1.0 + dist2 * 0.32);
+  float key = max(dot(nrm, normalize(vec3(-0.5, 0.6, 0.7))), 0.0);
+  vec3 viewN = normalize(normalMatrix * nrm);
+  float facing = viewN.z;
+  float rim = pow(1.0 - abs(facing), 3.0);
+
+  float b = 0.3 + key * 0.22 + lit * 1.5 + rim * 0.14;
+  b *= mix(0.55, 1.0, smoothstep(-0.3, 0.25, facing));
+
+  float ridge = aShade.x;
+  float thin = aShade.y;
+  b *= ridge > 0.0 ? (1.0 + ridge * 0.7) : (1.0 + ridge * 0.5);
+  b += thin * (0.26 + key * 0.3);
+
+  float leaf = step(1.5, aPart) * (1.0 - step(2.5, aPart));
+  float visor = step(2.5, aPart);
+  float lens = step(3.5, aPart);
+  b *= mix(1.0, 0.9, leaf);
+  b *= mix(1.0, 0.78, visor);
+  b *= mix(1.0, 0.7, lens);
+  b *= 0.7 + r2 * 0.5;
+
+  float glint = 0.0;
+  if (aPart > 1.5) {
+    glint = smoothstep(0.09, 0.0, abs(position.x - uGlint));
+    b += glint * 1.2;
+  }
+
+  float band = turned.y - turned.x * 0.5 - uShine;
+  float shine = exp(-band * band * 4.0);
+  b += shine * 1.3;
+
+  vBright = b;
+  vAlpha = mix(0.75, 1.0, e);
+  vShine = shine;
+  vGlint = glint;
+  vLens = lens;
+
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) / max(-mv.z, 0.001);
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const bustFragment = /* glsl */ `
+uniform vec3 uInk;
+uniform vec3 uBlue;
+uniform vec3 uCream;
+
+varying float vBright;
+varying float vAlpha;
+varying float vShine;
+varying float vGlint;
+varying float vLens;
+
+void main() {
+  vec2 q = gl_PointCoord - vec2(0.5);
+  float r = length(q);
+  if (r > 0.5) discard;
+  float alpha = exp(-16.0 * r * r) * vAlpha;
+  vec3 ink = mix(uInk, uCream, vShine * 0.6);
+  ink = mix(ink, uBlue, vLens * 0.6);
+  ink = mix(ink, uBlue, vGlint * 0.7);
+  gl_FragColor = vec4(ink * vBright, alpha);
+}
+`;
+
+const lightVertex = /* glsl */ `
+uniform float uSize;
+uniform float uOn;
+
+void main() {
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_PointSize = uSize * uOn / max(-mv.z, 0.001);
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const lightFragment = /* glsl */ `
+void main() {
+  float r = length(gl_PointCoord - vec2(0.5)) * 2.0;
+  float core = smoothstep(0.14, 0.08, r);
+  float glow = exp(-4.0 * r) * 0.45 + exp(-12.0 * r) * 0.7;
+  float intensity = core + glow;
+  gl_FragColor = vec4(vec3(intensity), 1.0);
+}
+`;
+
+const dustVertex = /* glsl */ `
+attribute float aRand;
+uniform float uTime;
+uniform float uSize;
+varying float vRand;
+
+void main() {
+  vec3 pos = position;
+  float speed = 0.03 + aRand * 0.05;
+  pos.y = mod(pos.y + speed * uTime + 6.0, 12.0) - 6.0;
+  pos.x += sin(uTime * 0.2 + aRand * 40.0) * 0.15;
+  vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+  gl_PointSize = uSize * (0.5 + aRand) / max(-mv.z, 0.001);
+  gl_Position = projectionMatrix * mv;
+  vRand = aRand;
+}
+`;
+
+const dustFragment = /* glsl */ `
+uniform float uOn;
+uniform vec3 uInk;
+varying float vRand;
+
+void main() {
+  vec2 q = gl_PointCoord - vec2(0.5);
+  float r = length(q);
+  if (r > 0.5) discard;
+  float alpha = exp(-16.0 * r * r);
+  float bright = (0.1 + vRand * 0.18) * uOn;
+  gl_FragColor = vec4(uInk * bright, alpha);
+}
+`;
+
+function setProgress(progress) {
+  const clamped = Math.max(0, Math.min(1, progress));
+  const pct = Math.round(clamped * 100);
+  counter.textContent = String(pct).padStart(3, "0");
+  loaderEl.setAttribute("aria-valuenow", String(pct));
+  for (let i = 0; i < circles.length; i++) {
+    if (i / circles.length < clamped) circles[i].setAttribute("data-on", "");
+    else circles[i].removeAttribute("data-on");
+  }
+}
+
+function showError() {
+  loaderEl.classList.add("is-error");
+  counter.textContent = "Could not load";
+  label.textContent = "Refresh to try again";
+}
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function loadBuffer(onProgress) {
+  const response = await fetch(MODEL_URL);
+  if (!response.ok) throw new Error("load");
+  if (!response.body) {
+    const buffer = await response.arrayBuffer();
+    onProgress(1);
+    return buffer;
+  }
+  const total = Number(response.headers.get("content-length")) || 0;
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.byteLength;
+    const progress = total > 0 ? received / total : Math.min(0.95, received / FALLBACK_BYTES);
+    onProgress(progress);
+  }
+  const buffer = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buffer.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return buffer.buffer;
+}
+
+function pointsMaterial(uniforms, vertexShader, fragmentShader) {
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader,
+    fragmentShader,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+function startScene(cloud) {
+  const renderer = new THREE.WebGLRenderer({
+    antialias: false,
+    powerPreference: "high-performance",
+  });
+  renderer.setClearColor(0x0f110d, 1);
+  stage.appendChild(renderer.domElement);
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  const target = new THREE.Vector3(0, -0.15, 0);
+  const scene = new THREE.Scene();
+
+  const bustUniforms = {
+    uTime: { value: 0 },
+    uAssemble: { value: reduced ? 1 : 0 },
+    uSize: { value: 26 },
+    uGlint: { value: -9 },
+    uShine: { value: 99 },
+    uHead: { value: new THREE.Vector2(0, 0) },
+    uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
+    uRingCenter: { value: new THREE.Vector3(0, -0.15, 0) },
+    uRingRadius: { value: 1 },
+    uInk: { value: INK },
+    uBlue: { value: SAGE },
+    uCream: { value: CREAM },
+  };
+  const bustGeometry = new THREE.BufferGeometry();
+  bustGeometry.setAttribute("position", new THREE.BufferAttribute(cloud.position, 3));
+  bustGeometry.setAttribute("normal", new THREE.BufferAttribute(cloud.normal, 3));
+  bustGeometry.setAttribute("aRand", new THREE.BufferAttribute(cloud.aRand, 1));
+  bustGeometry.setAttribute("aShade", new THREE.BufferAttribute(cloud.aShade, 2));
+  bustGeometry.setAttribute("aPart", new THREE.BufferAttribute(cloud.aPart, 1));
+  bustGeometry.computeBoundingSphere();
+  const bust = new THREE.Points(bustGeometry, pointsMaterial(bustUniforms, bustVertex, bustFragment));
+  bust.frustumCulled = false;
+  scene.add(bust);
+
+  const lightUniforms = {
+    uSize: { value: 240 },
+    uOn: { value: reduced ? 1 : 0 },
+  };
+  const lightGeometry = new THREE.BufferGeometry();
+  lightGeometry.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3));
+  const light = new THREE.Points(lightGeometry, pointsMaterial(lightUniforms, lightVertex, lightFragment));
+  light.frustumCulled = false;
+  light.position.set(-1.4, 1.2, 1.6);
+  scene.add(light);
+
+  const dustCount = 900;
+  const dustPosition = new Float32Array(dustCount * 3);
+  const dustRand = new Float32Array(dustCount);
+  for (let i = 0; i < dustCount; i++) {
+    dustPosition[i * 3] = -9 + Math.random() * 18;
+    dustPosition[i * 3 + 1] = -6 + Math.random() * 12;
+    dustPosition[i * 3 + 2] = -6 + Math.random() * 8;
+    dustRand[i] = Math.random();
+  }
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPosition, 3));
+  dustGeometry.setAttribute("aRand", new THREE.BufferAttribute(dustRand, 1));
+  const dustUniforms = {
+    uTime: { value: 0 },
+    uSize: { value: 22 },
+    uOn: { value: reduced ? 1 : 0 },
+    uInk: { value: INK },
+  };
+  const dust = new THREE.Points(dustGeometry, pointsMaterial(dustUniforms, dustVertex, dustFragment));
+  dust.frustumCulled = false;
+  scene.add(dust);
+
+  const tan15 = Math.tan(Math.PI / 12);
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const height = Math.max(1, rect.height);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height, false);
+    const aspect = width / height;
+    const distance = Math.max(2.35 / tan15, 1.7 / (tan15 * aspect));
+    camera.aspect = aspect;
+    camera.position.set(0, -0.15, distance);
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+    bustUniforms.uSize.value = 26 * dpr;
+    lightUniforms.uSize.value = 240 * dpr;
+    dustUniforms.uSize.value = 22 * dpr;
+    bustUniforms.uRingRadius.value = 92 * ((2 * distance * tan15) / height);
+    bustUniforms.uRingCenter.value.set(0, -0.15, 0);
+  }
+  resize();
+  const observer = new ResizeObserver(resize);
+  observer.observe(stage);
+
+  const raycaster = new THREE.Raycaster();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -2.6);
+  const ndc = new THREE.Vector2();
+  const hit = new THREE.Vector3();
+  const lightPos = new THREE.Vector3(-1.4, 1.2, 1.6);
+  const lightTarget = new THREE.Vector3();
+  const head = new THREE.Vector2(0, 0);
+  const headTarget = new THREE.Vector2(0, 0);
+  let pointerOn = false;
+  let pointerNdcX = 0;
+  let pointerNdcY = 0;
+  let touchTimer = 0;
+
+  function onPointer(event) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    pointerNdcX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdcY = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    ndc.set(pointerNdcX, pointerNdcY);
+    raycaster.setFromCamera(ndc, camera);
+    if (!raycaster.ray.intersectPlane(plane, hit)) return;
+    pointerOn = true;
+    if (event.pointerType === "touch") {
+      window.clearTimeout(touchTimer);
+      if (event.type === "pointerup" || event.type === "pointercancel") {
+        touchTimer = window.setTimeout(() => {
+          pointerOn = false;
+        }, 1500);
+      }
+    }
+  }
+
+  window.addEventListener("pointermove", onPointer, { passive: true });
+  window.addEventListener("pointerdown", onPointer, { passive: true });
+  window.addEventListener("pointerup", onPointer, { passive: true });
+  window.addEventListener("pointercancel", onPointer, { passive: true });
+  document.documentElement.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "touch") pointerOn = false;
+  });
+
+  if (reduced) {
+    page.dataset.phase = "ready";
+    loaderEl.setAttribute("aria-hidden", "true");
+  }
+
+  let lightOn = reduced ? 1 : 0;
+  let dustOn = reduced ? 1 : 0;
+  let ready = reduced;
+  const start = performance.now();
+  let last = start;
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const t = reduced ? 0 : (now - start) / 1000;
+    const assemble = reduced ? 1 : Math.min(1, t / 2.6);
+    bustUniforms.uTime.value = t;
+    dustUniforms.uTime.value = t;
+    bustUniforms.uAssemble.value = assemble;
+
+    const lightOnTarget = Math.min(1, 1.6 * assemble);
+    if (reduced) {
+      lightOn = 1;
+      dustOn = 1;
+    } else {
+      lightOn += (lightOnTarget - lightOn) * (1 - Math.exp(-dt * 4));
+      dustOn += (1 - dustOn) * (1 - Math.exp(-dt * 0.8));
+    }
+    lightUniforms.uOn.value = lightOn;
+    dustUniforms.uOn.value = dustOn;
+
+    if (!reduced && t >= 2.34 && t <= 4.54) {
+      const s = (t - 2.34) / 2.2;
+      const ease = 1 - (1 - s) * (1 - s);
+      bustUniforms.uShine.value = 2.8 - ease * 7.4;
+    } else {
+      bustUniforms.uShine.value = 99;
+    }
+
+    if (!reduced && t >= 4.6) {
+      const phase = (t - 4.6) % 4.2;
+      if (phase <= 0.9) {
+        const u = phase / 0.9;
+        const from = cloud.glintMin - 0.15;
+        const to = cloud.glintMax + 0.15;
+        bustUniforms.uGlint.value = from + (to - from) * u;
+      } else {
+        bustUniforms.uGlint.value = -9;
+      }
+    } else {
+      bustUniforms.uGlint.value = -9;
+    }
+
+    if (pointerOn) {
+      lightTarget.copy(hit);
+      if (!reduced) headTarget.set(0.5 * pointerNdcX, 0.18 * pointerNdcY);
+    } else if (!reduced) {
+      lightTarget.set(1.9 * Math.sin(0.45 * t), 0.5 + 0.8 * Math.cos(0.33 * t), 2.6);
+      headTarget.set(0.35 * Math.sin(0.45 * t), 0.12 * Math.cos(0.33 * t));
+    } else {
+      lightTarget.set(0, 1.3, 2.6);
+      headTarget.set(0, 0);
+    }
+
+    if (reduced) {
+      lightPos.copy(lightTarget);
+    } else {
+      const lightEase = 1 - Math.exp(-dt * 5);
+      const headEase = 1 - Math.exp(-dt * (pointerOn ? 3 : 1.5));
+      lightPos.lerp(lightTarget, lightEase);
+      head.x += (headTarget.x - head.x) * headEase;
+      head.y += (headTarget.y - head.y) * headEase;
+    }
+    light.position.copy(lightPos);
+    bustUniforms.uLight.value.copy(lightPos);
+    bustUniforms.uHead.value.set(head.x, -head.y);
+
+    if (!ready && assemble > 0.55) {
+      ready = true;
+      page.dataset.phase = "ready";
+      loaderEl.setAttribute("aria-hidden", "true");
+    }
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  requestAnimationFrame(frame);
+}
+
+async function main() {
+  try {
+    const buffer = await loadBuffer(setProgress);
+    const gltf = await new GLTFLoader().parseAsync(buffer, "");
+    let mesh = null;
+    gltf.scene.traverse((object) => {
+      if (!mesh && object.isMesh) mesh = object;
+    });
+    if (!mesh) throw new Error("mesh");
+    const cloud = await buildCloud(mesh);
+    if (cloud.count !== 66000) throw new Error("count");
+    setProgress(1);
+    if (!reduced) await delay(380);
+    startScene(cloud);
+  } catch {
+    showError();
+  }
+}
+
+main();
