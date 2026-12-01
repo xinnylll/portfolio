@@ -98,7 +98,10 @@ body {
   background: none;
 }
 
-.page[data-view="cards"] .stage,
+.page[data-view="cards"] .stage {
+  pointer-events: none;
+}
+
 .page[data-view="cards"] .hint {
   opacity: 0;
   pointer-events: none;

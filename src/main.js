@@ -12,10 +12,12 @@ const page = document.querySelector(".page");
 const stage = document.querySelector(".stage");
 const portfolio = document.querySelector(".tagline");
 let orbitOpen = false;
+let beginDissolve = () => {};
 portfolio.addEventListener("click", () => {
   if (orbitOpen || page.dataset.phase !== "ready") return;
   orbitOpen = true;
   portfolio.setAttribute("aria-pressed", "true");
+  beginDissolve();
   const orbit = document.getElementById("orbit");
   orbit.hidden = false;
   mountSurround(orbit, {
@@ -47,11 +49,13 @@ uniform vec2 uHead;
 uniform vec3 uLight;
 uniform vec3 uRingCenter;
 uniform float uRingRadius;
+uniform float uDissolve;
 
 varying float vBright;
 varying float vAlpha;
 varying float vShine;
 varying float vGlint;
+varying float vBlur;
 
 vec3 rotX(vec3 p, float a) {
   float c = cos(a);
@@ -124,13 +128,27 @@ void main() {
   float shine = exp(-band * band * 4.0);
   b += shine * 1.3;
 
+  float blur = smoothstep(0.0, 0.4, uDissolve);
+  float scatter = smoothstep(0.4, 0.96, uDissolve);
+  float n1 = fract(sin(aRand * 12.9898) * 43758.5453);
+  float n2 = fract(sin(aRand * 78.233) * 24634.6345);
+  float lift = scatter * scatter;
+  p += vec3((n1 - 0.5) * 2.2, 0.75 + n2 * 1.4, (r2 - 0.5) * 1.5) * lift * (0.6 + n1 * 1.5);
+  p.x += sin(uTime * 1.6 + aRand * 28.0) * lift * 0.2;
+  p.y += lift * lift * 0.45;
+  b *= mix(1.0, 0.55, blur);
+  b *= mix(1.0, 0.9, scatter);
+  float die = smoothstep(0.68 + r2 * 0.14, 1.0, uDissolve);
+
   vBright = b;
-  vAlpha = mix(0.75, 1.0, e);
+  vAlpha = mix(0.75, 1.0, e) * (1.0 - die);
   vShine = shine;
   vGlint = glint;
+  vBlur = blur;
 
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) / max(-mv.z, 0.001);
+  float puff = mix(1.0, 3.1, blur) * mix(1.0, 1.2, scatter);
+  gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) * puff / max(-mv.z, 0.001);
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -139,19 +157,23 @@ const bustFragment = /* glsl */ `
 uniform vec3 uInk;
 uniform vec3 uBlue;
 uniform vec3 uCream;
+uniform float uDissolve;
 
 varying float vBright;
 varying float vAlpha;
 varying float vShine;
 varying float vGlint;
+varying float vBlur;
 
 void main() {
   vec2 q = gl_PointCoord - vec2(0.5);
   float r = length(q);
   if (r > 0.5) discard;
-  float alpha = exp(-16.0 * r * r) * vAlpha;
+  float edge = mix(16.0, 1.5, vBlur);
+  float alpha = exp(-edge * r * r) * vAlpha;
   vec3 ink = mix(uInk, uCream, vShine * 0.6);
   ink = mix(ink, uBlue, vGlint * 0.7);
+  ink = mix(ink, vec3(0.74, 0.79, 0.84), smoothstep(0.16, 0.7, uDissolve));
   gl_FragColor = vec4(ink * vBright, alpha);
 }
 `;
@@ -298,6 +320,7 @@ function startScene(cloud) {
     uInk: { value: INK },
     uBlue: { value: SAGE },
     uCream: { value: CREAM },
+    uDissolve: { value: 0 },
   };
   const bustGeometry = new THREE.BufferGeometry();
   bustGeometry.setAttribute("position", new THREE.BufferAttribute(cloud.position, 3));
@@ -417,6 +440,10 @@ function startScene(cloud) {
   let ready = reduced;
   const start = performance.now();
   let last = start;
+  let dissolveAt = 0;
+  beginDissolve = () => {
+    if (!dissolveAt) dissolveAt = performance.now();
+  };
 
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
@@ -426,6 +453,8 @@ function startScene(cloud) {
     bustUniforms.uTime.value = t;
     dustUniforms.uTime.value = t;
     bustUniforms.uAssemble.value = assemble;
+    const dissolve = dissolveAt ? (reduced ? 1 : Math.min(1, (now - dissolveAt) / 4800)) : 0;
+    bustUniforms.uDissolve.value = dissolve;
 
     const lightOnTarget = Math.min(1, 1.6 * assemble);
     if (reduced) {
@@ -435,10 +464,10 @@ function startScene(cloud) {
       lightOn += (lightOnTarget - lightOn) * (1 - Math.exp(-dt * 4));
       dustOn += (1 - dustOn) * (1 - Math.exp(-dt * 0.8));
     }
-    lightUniforms.uOn.value = lightOn;
-    dustUniforms.uOn.value = dustOn;
+    lightUniforms.uOn.value = lightOn * (1 - Math.min(1, dissolve * 1.35));
+    dustUniforms.uOn.value = dustOn * (1 - dissolve);
 
-    if (!reduced && t >= 2.34 && t <= 4.54) {
+    if (!reduced && dissolve === 0 && t >= 2.34 && t <= 4.54) {
       const s = (t - 2.34) / 2.2;
       const ease = 1 - (1 - s) * (1 - s);
       bustUniforms.uShine.value = 2.8 - ease * 7.4;
@@ -446,7 +475,7 @@ function startScene(cloud) {
       bustUniforms.uShine.value = 99;
     }
 
-    if (!reduced && t >= 4.6) {
+    if (!reduced && dissolve === 0 && t >= 4.6) {
       const phase = (t - 4.6) % 4.2;
       if (phase <= 0.9) {
         const u = phase / 0.9;
