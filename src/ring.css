@@ -83,6 +83,7 @@ html:has(.scene) body {
   position: absolute;
   inset: -100vh 0;
   transform-style: preserve-3d;
+  pointer-events: none;
 }
 
 .wall .ring {
@@ -105,6 +106,7 @@ html:has(.scene) body {
   transform-style: preserve-3d;
   text-decoration: none;
   color: inherit;
+  pointer-events: auto;
   -webkit-user-drag: none;
 }
 
@@ -140,8 +142,17 @@ html:has(.scene) body {
   transition: clip-path 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.card:hover .frame {
+.card:hover .frame,
+.card:focus-visible .frame {
   clip-path: inset(0 0 0 0 round 24px);
+  box-shadow:
+    0 0 0 1px rgba(236, 242, 255, 0.35),
+    0 0 28px rgba(198, 216, 255, 0.45);
+}
+
+.card:hover .face,
+.card:focus-visible .face {
+  border-color: rgba(236, 242, 255, 0.9);
 }
 
 .face {
@@ -159,6 +170,19 @@ html:has(.scene) body {
 
 .face.flip {
   transform: rotateY(180deg);
+}
+
+.face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(
+    150px 96px at var(--lx, 50%) var(--ly, 40%),
+    rgba(255, 255, 255, calc(var(--shine, 0) * 0.5)),
+    transparent 70%
+  );
 }
 
 .face img,
@@ -182,19 +206,22 @@ html:has(.scene) body {
 
 .chip {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
+  z-index: 3;
+  left: 12px;
+  top: 12px;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(6, 8, 12, 0.62);
   color: #fff;
   font-family: "Geist Mono", ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
   line-height: 1;
-  transition: opacity 0.3s;
+  opacity: 0;
+  transition: opacity 0.25s;
 }
 
 .chip i {
@@ -204,8 +231,9 @@ html:has(.scene) body {
   background: var(--world);
 }
 
-.card:hover .chip {
-  opacity: 0;
+.card:hover .chip,
+.card:focus-visible .chip {
+  opacity: 1;
 }
 
 .card .label {

@@ -1,3 +1,5 @@
+import { mountAtmosphere } from "./atmosphere.js";
+
 // One object per card. Put your own image, title, and link in a slot.
 const CARDS = [
   { image: "", title: "", href: "" },
@@ -50,8 +52,9 @@ export function mountSurround(host, { onSurrounded } = {}) {
   let blockClickUntil = 0;
   let pointerX = -1;
   let pointerY = -1;
-  let frameCount = 0;
-  let overCard = false;
+  let hovered = null;
+  let look = 0;
+  const atmosphere = mountAtmosphere(host);
 
   const cards = Array.from({ length: N }, (_, slot) => makeCard(slot));
 
@@ -134,14 +137,15 @@ export function mountSurround(host, { onSurrounded } = {}) {
     }
     if (expanding) expansion = easeLevel(clamp((now - expandAt) / 1900, 0, 1));
 
-    frameCount += 1;
-    if (expansion >= 1 && frameCount % 4 === 0 && pointerX >= 0) {
-      const hit = document.elementFromPoint(pointerX, pointerY);
-      overCard = !!(hit && hit.closest(".card"));
-    }
+    if (hovered && hovered.el.style.visibility === "hidden") hovered = null;
+    const lookTarget =
+      pointerX < 0 || dragging || expansion < 0.98 || reduce.matches
+        ? 0
+        : (pointerX / innerWidth - 0.5) * -20;
+    look += (lookTarget - look) * (1 - Math.exp(-dt / 220));
 
-    if (!dragging && !reduce.matches && expansion >= 1) {
-      rotTarget += (overCard ? 0.08 : 0.22) * k;
+    if (!dragging && !reduce.matches && expansion >= 1 && pointerX < 0) {
+      rotTarget += 0.12 * k;
     }
     if (reduce.matches) {
       rot.x = rotTarget;
@@ -151,6 +155,17 @@ export function mountSurround(host, { onSurrounded } = {}) {
     }
 
     layout();
+    let hoverRect = null;
+    if (hovered && hovered.el.style.visibility !== "hidden") hoverRect = hovered.el.getBoundingClientRect();
+    atmosphere.update({
+      x: pointerX,
+      y: pointerY,
+      expansion,
+      hoverRect,
+      dt,
+      reduced: reduce.matches,
+      active: true,
+    });
     requestAnimationFrame(tick);
   }
 
@@ -173,6 +188,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
     const introOffset = introOff * (1 - e) + anchorY * A;
     const introX = 160 * Math.sin((roll * Math.PI) / 180) * A;
     const flat = e > 0.98;
+    wall.classList.toggle("is-live", flat);
 
     lens.style.perspective = `${perspective * A}px`;
     lens.style.perspectiveOrigin = `50% calc(50% + ${introOff * (1 - e)}px)`;
@@ -181,7 +197,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
 
     for (let slot = 0; slot < N; slot += 1) {
       const card = cards[slot];
-      const angle = slotAngle(slot, rot.x);
+      const angle = slotAngle(slot, rot.x + look);
       const placed = placeCard(angle, formation, radius);
       const hidden =
         placed.z * Math.cos(tiltRad) >= perspective - 70 || (flat && Math.abs(angle) > 96);
@@ -208,7 +224,26 @@ export function mountSurround(host, { onSurrounded } = {}) {
         spring(card.tz, card.targetTz, 180, 24, 1, step);
       }
       card.tilt.style.transform = `rotateX(${card.rx.x}deg) rotateY(${card.ry.x}deg) translateZ(${card.tz.x}px)`;
+      card.lit = flat && pointerX >= 0 && !hidden;
     }
+    if (flat && pointerX >= 0) {
+      for (let slot = 0; slot < N; slot += 1) {
+        const card = cards[slot];
+        if (card.lit) shineCard(card, pointerX, pointerY);
+      }
+    }
+  }
+
+  function shineCard(card, x, y) {
+    const rect = card.el.getBoundingClientRect();
+    if (rect.width < 2) return;
+    const dist = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2));
+    const shine = clamp(1 - dist / 460, 0, 1) ** 1.35;
+    if (Math.abs(shine - card.shine) < 0.03 && shine < 0.04) return;
+    card.shine = shine;
+    card.el.style.setProperty("--shine", shine.toFixed(3));
+    card.el.style.setProperty("--lx", `${((x - rect.left) / rect.width) * 100}%`);
+    card.el.style.setProperty("--ly", `${((y - rect.top) / rect.height) * 100}%`);
   }
 
   function makeCard(slot) {
@@ -246,6 +281,14 @@ export function mountSurround(host, { onSurrounded } = {}) {
       label.appendChild(title);
       face.appendChild(label);
     }
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const mark = document.createElement("i");
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = `No. ${String(slot + 1).padStart(2, "0")}`;
+    chip.append(mark, num);
+    face.appendChild(chip);
     tilt.append(frame, face);
     el.appendChild(tilt);
 
@@ -257,6 +300,12 @@ export function mountSurround(host, { onSurrounded } = {}) {
         }
       });
     }
+    el.addEventListener("pointerenter", () => {
+      hovered = card;
+    });
+    el.addEventListener("pointerleave", () => {
+      if (hovered === card) hovered = null;
+    });
     el.addEventListener("pointermove", (event) => {
       if (!released || reduce.matches || !matchMedia("(pointer: fine)").matches) return;
       const box = face.getBoundingClientRect();
@@ -276,6 +325,8 @@ export function mountSurround(host, { onSurrounded } = {}) {
       tilt,
       face,
       flipped: false,
+      lit: false,
+      shine: 0,
       targetRx: 0,
       targetRy: 0,
       targetTz: 0,
