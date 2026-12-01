@@ -387,7 +387,8 @@ body {
 
 .page[data-phase="ready"] .tagline {
   pointer-events: auto;
-  animation: portfolio-breathe 3.6s ease-in-out infinite alternate;
+  display: inline-block;
+  animation: portfolio-breathe 4.8s ease-in-out infinite alternate;
 }
 
 @keyframes portfolio-breathe {
@@ -395,7 +396,7 @@ body {
     transform: scale(1);
   }
   to {
-    transform: scale(1.07);
+    transform: scale(1.28);
   }
 }
 
