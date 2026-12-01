@@ -55,7 +55,6 @@ varying float vBright;
 varying float vAlpha;
 varying float vShine;
 varying float vGlint;
-varying float vBlur;
 
 vec3 rotX(vec3 p, float a) {
   float c = cos(a);
@@ -128,30 +127,23 @@ void main() {
   float shine = exp(-band * band * 4.0);
   b += shine * 1.3;
 
-  float blur = smoothstep(0.0, 0.4, uDissolve);
-  float scatter = smoothstep(0.4, 0.96, uDissolve);
+  float scatter = smoothstep(0.34, 0.92, uDissolve);
   float n1 = fract(sin(aRand * 12.9898) * 43758.5453);
   float n2 = fract(sin(aRand * 78.233) * 24634.6345);
   float lift = scatter * scatter;
-  p += vec3((n1 - 0.5) * 2.2, 0.75 + n2 * 1.4, (r2 - 0.5) * 1.5) * lift * (0.6 + n1 * 1.5);
-  p.x += sin(uTime * 1.6 + aRand * 28.0) * lift * 0.2;
-  p.y += lift * lift * 0.45;
-  b *= mix(1.0, 0.55, blur);
-  b *= mix(1.0, 0.9, scatter);
-  float die = smoothstep(0.68 + r2 * 0.14, 1.0, uDissolve);
+  p += vec3((n1 - 0.5) * 1.6, 0.55 + n2, (r2 - 0.5) * 1.1) * lift * (0.45 + n1);
+  p.x += sin(uTime * 1.6 + aRand * 28.0) * lift * 0.08;
+  p.y += lift * 0.35;
+  float die = smoothstep(0.46 + r2 * 0.24, 0.82 + r2 * 0.16, uDissolve);
 
   vBright = b;
   vAlpha = mix(0.75, 1.0, e) * (1.0 - die);
   vShine = shine;
   vGlint = glint;
-  vBlur = blur;
 
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  float puff = mix(1.0, 2.4, blur);
-  float alive = step(scatter * 0.62, r2) * step(die, 0.98);
-  float size = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) * puff / max(-mv.z, 0.001);
-  gl_PointSize = alive * min(size, 42.0);
-  gl_Position = alive > 0.5 ? projectionMatrix * mv : vec4(0.0, 0.0, 2.0, 1.0);
+  gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) / max(-mv.z, 4.0);
+  gl_Position = die > 0.98 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * mv;
 }
 `;
 
@@ -159,23 +151,19 @@ const bustFragment = /* glsl */ `
 uniform vec3 uInk;
 uniform vec3 uBlue;
 uniform vec3 uCream;
-uniform float uDissolve;
 
 varying float vBright;
 varying float vAlpha;
 varying float vShine;
 varying float vGlint;
-varying float vBlur;
 
 void main() {
   vec2 q = gl_PointCoord - vec2(0.5);
   float r = length(q);
   if (r > 0.5) discard;
-  float edge = mix(16.0, 1.5, vBlur);
-  float alpha = exp(-edge * r * r) * vAlpha;
+  float alpha = exp(-16.0 * r * r) * vAlpha;
   vec3 ink = mix(uInk, uCream, vShine * 0.6);
   ink = mix(ink, uBlue, vGlint * 0.7);
-  ink = mix(ink, vec3(0.74, 0.79, 0.84), smoothstep(0.16, 0.7, uDissolve));
   gl_FragColor = vec4(ink * vBright, alpha);
 }
 `;
@@ -369,12 +357,11 @@ function startScene(cloud) {
   scene.add(dust);
 
   const tan15 = Math.tan(Math.PI / 12);
-  let portraitLeaving = false;
   function resize() {
     const rect = stage.getBoundingClientRect();
     const width = Math.max(1, rect.width);
     const height = Math.max(1, rect.height);
-    const dpr = portraitLeaving ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     const aspect = width / height;
@@ -457,12 +444,8 @@ function startScene(cloud) {
     bustUniforms.uTime.value = t;
     dustUniforms.uTime.value = t;
     bustUniforms.uAssemble.value = assemble;
-    const dissolve = dissolveAt ? (reduced ? 1 : Math.min(1, (now - dissolveAt) / 4800)) : 0;
+    const dissolve = dissolveAt ? (reduced ? 1 : Math.min(1, (now - dissolveAt) / 4200)) : 0;
     bustUniforms.uDissolve.value = dissolve;
-    if (dissolve > 0 && !portraitLeaving) {
-      portraitLeaving = true;
-      resize();
-    }
     if (dissolve >= 1) {
       if (!portraitStopped) {
         portraitStopped = true;
