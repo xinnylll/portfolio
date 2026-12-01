@@ -223,18 +223,16 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     const roll = -20 * (1 - e);
     const tiltRad = (tilt * Math.PI) / 180;
     const startRadius = innerWidth < 700 ? 420 : 640;
-    const endRadius = N <= 6 ? 720 : 1640;
+    const endRadius = N <= 6 ? 720 : 1100;
     const radius = startRadius + (endRadius - startRadius) * e;
     const anchorY =
       -radius * Math.sin(tiltRad) + startRadius * Math.sin((-22 * Math.PI) / 180) * (1 - e);
     const perspective = 1000 + (760 - 1000) * e;
-    const cardScale = 0.52 + 1.78 * e * e;
+    const cardScale = 0.52 + 1.15 * e * e;
     const phone = innerWidth <= 820;
     const surroundA = phone ? 0.72 : Math.min(1.05, (innerWidth - 32) / 1240, (0.66 * innerHeight) / 800);
     const finalA = phone ? 0.8 : innerHeight <= 760 ? 0.9 : 1.1;
     const A = surroundA + (finalA - surroundA) * e;
-    const flatFit = Math.min(0.62, Math.max(0.4, (innerWidth / 1600) * 0.51));
-    const ringScale = A * (1 - e) + flatFit * e;
     const introOff = 0.46 * innerHeight - innerHeight / 2;
     const introOffset = introOff * (1 - e) + anchorY * A;
     const introX = 160 * Math.sin((roll * Math.PI) / 180) * A;
@@ -254,14 +252,14 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     writeStyle(
       ring,
       "transform",
-      `translate3d(${px(introX)}px, ${px(introOffset)}px, 0) rotateZ(${px(roll)}deg) rotateX(${px(tilt)}deg) scale3d(${px(ringScale)}, ${px(ringScale)}, ${px(ringScale)})`,
+      `translate3d(${px(introX)}px, ${px(introOffset)}px, 0) rotateZ(${px(roll)}deg) rotateX(${px(tilt)}deg) scale3d(${px(A)}, ${px(A)}, ${px(A)})`,
     );
 
     for (let slot = 0; slot < N; slot += 1) {
       const card = cards[slot];
       const angle = slotAngle(slot, rot.x + look);
       const placed = placeCard(angle, formation, radius);
-      const edge = N <= 6 ? 130 : 84;
+      const edge = N <= 6 ? 130 : 96;
       const hidden =
         placed.z * Math.cos(tiltRad) >= perspective - 70 || (flat && Math.abs(angle) > edge);
       const shown = hidden ? 0 : placed.appear;
