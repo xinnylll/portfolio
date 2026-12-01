@@ -1,24 +1,19 @@
 import { mountAtmosphere } from "./atmosphere.js";
+import acticraft from "./assets/works/acticraft.jpg";
+import groundedCaption from "./assets/works/grounded-caption.jpg";
+import synthGrid from "./assets/works/synth-grid.jpg";
+import paws from "./assets/works/paws-across-distance.jpg";
+import fitmatch from "./assets/works/fitmatch.jpg";
 
-// One object per card. Put your own image, title, and link in a slot.
-const CARDS = [
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
-  { image: "", title: "", href: "" },
+const WORKS = [
+  { image: acticraft, title: "ActiCraft", href: "" },
+  { image: groundedCaption, title: "Grounded Caption", href: "" },
+  { image: synthGrid, title: "Synth Grid", href: "" },
+  { image: paws, title: "Paws Across Distance", href: "" },
+  { image: fitmatch, title: "FitMatch", href: "" },
 ];
+
+const CARDS = Array.from({ length: 15 }, (_, slot) => WORKS[slot % WORKS.length]);
 
 const N = CARDS.length;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
