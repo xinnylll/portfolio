@@ -318,6 +318,9 @@ html:has(.scene) body {
   z-index: 40;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
+  box-sizing: border-box;
+  height: 100dvh;
+  max-height: 100dvh;
   background: #000;
   color: #f4f7fc;
 }
@@ -371,18 +374,19 @@ html:has(.scene) body {
 
 .case-stage {
   position: relative;
-  display: grid;
-  place-items: center;
+  min-width: 0;
   min-height: 0;
   margin: 0;
-  padding: 8px 76px 28px;
 }
 
 .case-stage img {
-  max-width: 100%;
-  max-height: 100%;
+  position: absolute;
+  top: 12px;
+  left: 96px;
+  width: calc(100% - 192px);
+  height: calc(100% - 76px);
+  object-fit: contain;
   border-radius: 10px;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
 }
 
 .case-nav {
@@ -419,8 +423,11 @@ html:has(.scene) body {
     font-size: 22px;
   }
 
-  .case-stage {
-    padding: 8px 12px 72px;
+  .case-stage img {
+    top: 8px;
+    left: 14px;
+    width: calc(100% - 28px);
+    height: calc(100% - 84px);
   }
 
   .case-nav {

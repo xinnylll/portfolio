@@ -10,23 +10,23 @@ function deck(files) {
 const WORKS = [
   {
     title: "ActiCraft",
-    pages: deck(import.meta.glob("./assets/works/acticraft/*.jpg", { eager: true, import: "default" })),
+    pages: deck(import.meta.glob("./assets/works/acticraft/*.webp", { eager: true, import: "default" })),
   },
   {
     title: "Grounded Caption",
-    pages: deck(import.meta.glob("./assets/works/grounded-caption/*.jpg", { eager: true, import: "default" })),
+    pages: deck(import.meta.glob("./assets/works/grounded-caption/*.webp", { eager: true, import: "default" })),
   },
   {
     title: "Synth Grid",
-    pages: deck(import.meta.glob("./assets/works/synth-grid/*.jpg", { eager: true, import: "default" })),
+    pages: deck(import.meta.glob("./assets/works/synth-grid/*.webp", { eager: true, import: "default" })),
   },
   {
     title: "Paws Across Distance",
-    pages: deck(import.meta.glob("./assets/works/paws-across-distance/*.jpg", { eager: true, import: "default" })),
+    pages: deck(import.meta.glob("./assets/works/paws-across-distance/*.webp", { eager: true, import: "default" })),
   },
   {
     title: "FitMatch",
-    pages: deck(import.meta.glob("./assets/works/fitmatch/*.jpg", { eager: true, import: "default" })),
+    pages: deck(import.meta.glob("./assets/works/fitmatch/*.webp", { eager: true, import: "default" })),
   },
 ];
 
