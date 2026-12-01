@@ -15,8 +15,8 @@ function cdnUrl(id) {
 
 const threeExternal = (id) => id === "three" || id.startsWith("three/");
 
-// GitHub Pages serves this repo at /noa-ellsworth/. Local dev stays at /.
-const base = process.env.GITHUB_PAGES ? "/noa-ellsworth/" : "/";
+// GitHub Pages serves this repo at /Xinyuan-Lan_portfolio2/. Local dev stays at /.
+const base = process.env.GITHUB_PAGES ? "/Xinyuan-Lan_portfolio2/" : "/";
 
 export default defineConfig({
   base,
