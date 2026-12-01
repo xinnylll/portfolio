@@ -147,9 +147,11 @@ void main() {
   vBlur = blur;
 
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  float puff = mix(1.0, 3.1, blur) * mix(1.0, 1.2, scatter);
-  gl_PointSize = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) * puff / max(-mv.z, 0.001);
-  gl_Position = projectionMatrix * mv;
+  float puff = mix(1.0, 2.4, blur);
+  float alive = step(scatter * 0.62, r2) * step(die, 0.98);
+  float size = uSize * (0.45 + r2 * r2 * 1.3) * (1.0 + shine * 0.6) * puff / max(-mv.z, 0.001);
+  gl_PointSize = alive * min(size, 42.0);
+  gl_Position = alive > 0.5 ? projectionMatrix * mv : vec4(0.0, 0.0, 2.0, 1.0);
 }
 `;
 
@@ -367,11 +369,12 @@ function startScene(cloud) {
   scene.add(dust);
 
   const tan15 = Math.tan(Math.PI / 12);
+  let portraitLeaving = false;
   function resize() {
     const rect = stage.getBoundingClientRect();
     const width = Math.max(1, rect.width);
     const height = Math.max(1, rect.height);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = portraitLeaving ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     const aspect = width / height;
@@ -441,6 +444,7 @@ function startScene(cloud) {
   const start = performance.now();
   let last = start;
   let dissolveAt = 0;
+  let portraitStopped = false;
   beginDissolve = () => {
     if (!dissolveAt) dissolveAt = performance.now();
   };
@@ -455,6 +459,25 @@ function startScene(cloud) {
     bustUniforms.uAssemble.value = assemble;
     const dissolve = dissolveAt ? (reduced ? 1 : Math.min(1, (now - dissolveAt) / 4800)) : 0;
     bustUniforms.uDissolve.value = dissolve;
+    if (dissolve > 0 && !portraitLeaving) {
+      portraitLeaving = true;
+      resize();
+    }
+    if (dissolve >= 1) {
+      if (!portraitStopped) {
+        portraitStopped = true;
+        stage.hidden = true;
+        bustGeometry.dispose();
+        dustGeometry.dispose();
+        lightGeometry.dispose();
+        bust.material.dispose();
+        dust.material.dispose();
+        light.material.dispose();
+        renderer.dispose();
+        renderer.forceContextLoss();
+      }
+      return;
+    }
 
     const lightOnTarget = Math.min(1, 1.6 * assemble);
     if (reduced) {

@@ -1,40 +1,24 @@
-const CF = "https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/";
-const R2 = "https://pub-86dc5b5484314368ac5436a674b0d919.r2.dev/";
+// One object per card. Put your own image, title, and link in a slot.
+const CARDS = [
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+  { image: "", title: "", href: "" },
+];
 
-const WORLDS = {
-  build: { label: "BUILD", color: "#3AA8D0", on: "#04121A" },
-  brand: { label: "BRAND", color: "#EEF4F6", on: "#0A0E11" },
-  learn: { label: "LEARN", color: "#9ED8E4", on: "#0E2A3B" },
-};
-
-const SITES = [
-  ["Look Circle", "look-circle", "aaaf/look-circle-hero.mp4", "hf_20261111_034848_928e6733-ce60-48f4-9a65-14dc76a1d74b", 1600, 900, "brand"],
-  ["Video Studio", "video-studio", "aaaf/kolibrie-landing.mp4", "hf_20261110_232427_5e9a291a-5c3e-4f0e-9506-06fedc0020f4", 1440, 810, "build"],
-  ["Balloon Drop", "balloon-drop", "aaaf/balloon-drop-hero-edge.mp4", "hf_20261109_030427_0961b20a-ba6b-4094-8ea2-de5916dfa0b3", 1600, 900, "brand"],
-  ["Fox Couture", "fox-couture", "aaaf/fox-couture-hero.mp4", "hf_20261107_154307_13b28214-7ca8-4b2a-b8aa-a2f84e7cfcec", 1440, 900, "brand"],
-  ["Laptop Portfolio", "laptop-portfolio", "aaaf/laptop-portfolio.mp4", "hf_20261111_030305_aa366bc0-85e3-4f61-82c1-cbf8ae8217a3", 1440, 810, "build"],
-  ["Ink Portfolio", "ink-portfolio", "aaaf/ink-portfolio.mp4", "hf_20261111_001348_8bc89068-e31a-4ccf-a6cb-893ff11c134f", 1440, 810, "build"],
-  ["Clothing Rail", "clothing-rail", "aaaf/clothing-rail-hero.mp4", "hf_20261108_064619_5aab2bf3-3e14-41b3-9421-250f3c9eac47", 1500, 1000, "brand"],
-  ["Spin Product", "spin-product", "aaaf/spin-product-hero.mp4", "hf_20261107_113531_66f5b631-47f4-45da-8094-29dc04544d61", 1500, 1000, "brand"],
-  ["Sphere Gallery", "sphere-gallery", "aaaf/sphere-gallery.mp4", "hf_20261111_011719_6594eb98-1eff-4903-9888-f4617764070d", 1440, 810, "learn"],
-  ["Video Editor", "video-editor", "aaaf/glaze-motion.mp4", "hf_20261110_223913_74dc89fd-5948-4da9-8749-3bcd3f40fd8d", 1440, 810, "build"],
-  ["Card Story", "card-story", "aaaf/kinestra-card-story-v2.mp4", "hf_20261108_020030_b8d50a01-c927-44a4-ad51-ab48c283c9d5", 1440, 900, "learn"],
-  ["Year Recap", "year-recap", "aaaf/halftone-recap.mp4", "hf_20261107_001441_a517a376-cfaa-415e-95d8-ea8b61c1727c", 1440, 900, "learn"],
-  ["Future Fashion", "future-fashion", "aaaf/orbe-future-mode.mp4", "hf_20261106_084953_1d74b316-6fa3-4558-a532-462e7ae8d559", 1440, 900, "brand"],
-  ["VHS Archive", "vhs-archive", "aaaf/vhs-arc-hero.mp4", "hf_20261105_045553_51e4ba42-a8a4-4702-ad5f-18c0e2a5ba85", 1600, 900, "learn"],
-  ["Moss Island", "moss-island", "aaaf/mossline-hero.mp4", "hf_20261106_032528_99eb9a00-a553-40b6-8b97-017e918971c6", 1600, 900, "build"],
-  ["Outfit Carousel", "outfit-carousel", "aaaf/try-the-look-hero.mp4", "hf_20261105_051536_4f458170-47a1-440e-a08c-8ed434394ce8", 1600, 900, "brand"],
-].map(([title, slug, video, poster, w, h, world]) => ({
-  title,
-  slug,
-  video: R2 + video,
-  poster: `${CF}${poster}.png`,
-  w,
-  h,
-  world,
-}));
-
-const N = SITES.length;
+const N = CARDS.length;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
 export function mountSurround(host, { onSurrounded } = {}) {
@@ -151,7 +135,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
     if (expanding) expansion = easeLevel(clamp((now - expandAt) / 1900, 0, 1));
 
     frameCount += 1;
-    if (frameCount % 3 === 0 && pointerX >= 0) {
+    if (expansion >= 1 && frameCount % 4 === 0 && pointerX >= 0) {
       const hit = document.elementFromPoint(pointerX, pointerY);
       overCard = !!(hit && hit.closest(".card"));
     }
@@ -201,11 +185,17 @@ export function mountSurround(host, { onSurrounded } = {}) {
       const placed = placeCard(angle, formation, radius);
       const hidden =
         placed.z * Math.cos(tiltRad) >= perspective - 70 || (flat && Math.abs(angle) > 96);
+      const visibility = hidden ? "hidden" : "visible";
+      const events = flat ? "auto" : "none";
       card.el.style.opacity = String(placed.appear);
-      card.el.style.visibility = hidden ? "hidden" : "visible";
-      card.el.style.pointerEvents = flat ? "auto" : "none";
+      if (card.el.style.visibility !== visibility) card.el.style.visibility = visibility;
+      if (card.el.style.pointerEvents !== events) card.el.style.pointerEvents = events;
       card.el.style.transform = `translate3d(${placed.x}px, 0, ${placed.z}px) rotateY(${placed.yaw}deg) scale(${cardScale})`;
-      card.face.classList.toggle("flip", placed.z > (radius * radius) / perspective);
+      const flip = placed.z > (radius * radius) / perspective;
+      if (card.flipped !== flip) {
+        card.flipped = flip;
+        card.face.classList.toggle("flip", flip);
+      }
       if (hidden) {
         card.targetRx = 0;
         card.targetRy = 0;
@@ -218,75 +208,74 @@ export function mountSurround(host, { onSurrounded } = {}) {
         spring(card.tz, card.targetTz, 180, 24, 1, step);
       }
       card.tilt.style.transform = `rotateX(${card.rx.x}deg) rotateY(${card.ry.x}deg) translateZ(${card.tz.x}px)`;
-      syncVideo(card, angle);
     }
   }
 
   function makeCard(slot) {
-    const site = SITES[siteIndex(slot, 0)];
-    const world = WORLDS[site.world];
-    const width = Math.round(160 * (site.w / site.h));
-    const anchor = document.createElement("a");
-    anchor.className = "card";
-    anchor.href = `https://motionsites.ai/?prompt=${site.slug}`;
-    anchor.target = "_blank";
-    anchor.rel = "noopener";
-    anchor.ariaLabel = site.title;
-    anchor.style.width = `${width}px`;
-    anchor.style.left = `${-width / 2}px`;
-    anchor.style.setProperty("--world", world.color);
-    anchor.style.setProperty("--on", world.on);
-    anchor.innerHTML = `
-      <div class="tilt">
-        <div class="frame"></div>
-        <div class="face">
-          <img alt="" draggable="false" />
-          <video muted loop playsinline preload="none"></video>
-          <span class="chip"><i></i><span class="num">No. ${String(SITES.indexOf(site) + 1).padStart(2, "0")}</span></span>
-          <span class="label">
-            <span class="world">${world.label}</span>
-            <span class="title">${site.title}</span>
-            <span class="arrow">↗</span>
-          </span>
-        </div>
-      </div>`;
-    const image = anchor.querySelector("img");
-    const video = anchor.querySelector("video");
-    image.addEventListener("error", () => {
-      if (!image.dataset.fallback) {
-        image.dataset.fallback = "1";
-        image.src = site.poster;
-      }
-    });
-    image.src = proxied(site.poster, 720);
-    anchor.addEventListener("click", (event) => {
-      if (performance.now() < blockClickUntil) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    });
-    anchor.addEventListener("pointermove", (event) => {
+    const item = CARDS[slot];
+    const width = 284;
+    const el = document.createElement(item.href ? "a" : "div");
+    el.className = "card";
+    if (item.href) {
+      el.href = item.href;
+      el.target = "_blank";
+      el.rel = "noopener";
+    }
+    el.style.width = `${width}px`;
+    el.style.left = `${-width / 2}px`;
+
+    const tilt = document.createElement("div");
+    tilt.className = "tilt";
+    const frame = document.createElement("div");
+    frame.className = "frame";
+    const face = document.createElement("div");
+    face.className = "face";
+    if (item.image) {
+      const image = document.createElement("img");
+      image.alt = item.title || "";
+      image.draggable = false;
+      image.src = item.image;
+      face.appendChild(image);
+    }
+    if (item.title) {
+      const label = document.createElement("span");
+      label.className = "label";
+      const title = document.createElement("span");
+      title.className = "title";
+      title.textContent = item.title;
+      label.appendChild(title);
+      face.appendChild(label);
+    }
+    tilt.append(frame, face);
+    el.appendChild(tilt);
+
+    if (item.href) {
+      el.addEventListener("click", (event) => {
+        if (performance.now() < blockClickUntil) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      });
+    }
+    el.addEventListener("pointermove", (event) => {
       if (!released || reduce.matches || !matchMedia("(pointer: fine)").matches) return;
-      const box = anchor.querySelector(".face").getBoundingClientRect();
+      const box = face.getBoundingClientRect();
       const x = (event.clientX - box.left) / box.width - 0.5;
       const y = (event.clientY - box.top) / box.height - 0.5;
       card.targetRy = 18 * x;
       card.targetRx = -14 * y;
       card.targetTz = 28;
     });
-    anchor.addEventListener("pointerleave", () => {
+    el.addEventListener("pointerleave", () => {
       card.targetRx = 0;
       card.targetRy = 0;
       card.targetTz = 0;
     });
-    video.addEventListener("playing", () => video.classList.add("on"));
     const card = {
-      el: anchor,
-      tilt: anchor.querySelector(".tilt"),
-      face: anchor.querySelector(".face"),
-      video,
-      site,
-      armed: false,
+      el,
+      tilt,
+      face,
+      flipped: false,
       targetRx: 0,
       targetRy: 0,
       targetTz: 0,
@@ -294,28 +283,9 @@ export function mountSurround(host, { onSurrounded } = {}) {
       ry: { x: 0, v: 0 },
       tz: { x: 0, v: 0 },
     };
-    ring.appendChild(anchor);
+    ring.appendChild(el);
     return card;
   }
-}
-
-function syncVideo(card, angle) {
-  const play = Math.abs(angle) <= 70 && document.visibilityState === "visible" && !reduce.matches;
-  if (!play) {
-    if (!card.video.paused) card.video.pause();
-    return;
-  }
-  if (!card.armed) {
-    card.armed = true;
-    card.video.src = card.site.video;
-    card.video.load();
-  }
-  card.video.play().catch(() => {});
-}
-
-function siteIndex(slot, rotation) {
-  const turns = Math.floor(((360 * slot) / N + rotation + 180) / 360);
-  return mod(slot - turns * N + 3, N);
 }
 
 function slotAngle(slot, rotation) {
@@ -376,8 +346,4 @@ function cubicBezier(x1, y1, x2, y2) {
     }
     return sampleY(clamp(t, 0, 1));
   };
-}
-
-function proxied(url, width) {
-  return `https://images.higgs.ai/?default=1&output=webp&url=${encodeURIComponent(url)}&w=${width}&q=85`;
 }
