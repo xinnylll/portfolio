@@ -382,10 +382,21 @@ body {
   font-size: 18px;
   cursor: pointer;
   pointer-events: none;
+  transform-origin: center;
 }
 
 .page[data-phase="ready"] .tagline {
   pointer-events: auto;
+  animation: portfolio-breathe 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes portfolio-breathe {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.07);
+  }
 }
 
 .tagline:hover,
@@ -424,6 +435,7 @@ body {
 
 .page:has(.tagline[aria-pressed="true"]) .tagline {
   margin-top: 0;
+  animation: none;
 }
 
 .hint {
@@ -473,5 +485,9 @@ body {
   .home,
   .hint {
     transition: none;
+  }
+
+  .tagline {
+    animation: none;
   }
 }
