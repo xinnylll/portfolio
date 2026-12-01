@@ -69,6 +69,9 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   let hovered = null;
   let look = 0;
   const atmosphere = mountAtmosphere(host);
+  let dead = false;
+  const ac = new AbortController();
+  const { signal } = ac;
 
   const cards = Array.from({ length: N }, (_, slot) => makeCard(slot));
 
@@ -83,7 +86,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   window.addEventListener("pointermove", (event) => {
     pointerX = event.clientX;
     pointerY = event.clientY;
-  });
+  }, { signal });
 
   window.addEventListener(
     "wheel",
@@ -95,7 +98,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
       else if (event.deltaMode === 2) delta *= innerHeight;
       rotTarget += 0.35 * clamp(delta, -480, 480);
     },
-    { passive: false },
+    { passive: false, signal },
   );
 
   let press = null;
@@ -164,6 +167,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   }
 
   function tick(now) {
+    if (dead) return;
     const dt = Math.min(50, now - (tick.last || now));
     tick.last = now;
     const k = Math.min(dt / 16.67, 3);
@@ -425,6 +429,18 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     ring.appendChild(el);
     return card;
   }
+
+  return {
+    close() {
+      if (dead) return;
+      dead = true;
+      ac.abort();
+      reader.close(false);
+      reader.destroy();
+      atmosphere.destroy();
+      wall.remove();
+    },
+  };
 }
 
 function writeStyle(el, prop, value) {

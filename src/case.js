@@ -70,12 +70,24 @@ export function mountCase(page) {
     closeButton.focus();
   }
 
-  function close() {
+  function close(restoreFocus = true) {
     root.hidden = true;
     page.classList.remove("case-open");
     image.removeAttribute("src");
     work = null;
-    if (opener) opener.focus();
+    if (restoreFocus && opener) opener.focus();
+  }
+
+  function onKey(event) {
+    if (!isOpen()) return;
+    if (event.key === "Escape") close();
+    else if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(-1);
+  }
+
+  function destroy() {
+    window.removeEventListener("keydown", onKey);
+    root.remove();
   }
 
   prev.addEventListener("click", () => step(-1));
@@ -104,12 +116,7 @@ export function mountCase(page) {
     if (Math.abs(dx) < 48) return;
     step(dx < 0 ? 1 : -1);
   });
-  window.addEventListener("keydown", (event) => {
-    if (!isOpen()) return;
-    if (event.key === "Escape") close();
-    else if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(-1);
-  });
+  window.addEventListener("keydown", onKey);
 
-  return { open, close, isOpen };
+  return { open, close, isOpen, destroy };
 }

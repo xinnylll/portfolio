@@ -11,15 +11,18 @@ const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const page = document.querySelector(".page");
 const stage = document.querySelector(".stage");
 const portfolio = document.querySelector(".tagline");
+const nameButton = document.querySelector(".name");
+const orbit = document.getElementById("orbit");
 let orbitOpen = false;
+let orbitHandle = null;
 let beginDissolve = () => {};
+let reformPortrait = () => {};
 portfolio.addEventListener("click", () => {
   if (orbitOpen || page.dataset.phase !== "ready") return;
   orbitOpen = true;
   portfolio.setAttribute("aria-pressed", "true");
-  const orbit = document.getElementById("orbit");
   orbit.hidden = false;
-  mountSurround(orbit, {
+  orbitHandle = mountSurround(orbit, {
     onSurrounded() {
       page.dataset.view = "cards";
     },
@@ -27,6 +30,17 @@ portfolio.addEventListener("click", () => {
       beginDissolve();
     },
   });
+});
+nameButton.addEventListener("click", () => {
+  if (!orbitOpen) return;
+  const leaving = orbitHandle;
+  orbitHandle = null;
+  orbitOpen = false;
+  portfolio.removeAttribute("aria-pressed");
+  delete page.dataset.view;
+  leaving?.close();
+  orbit.hidden = true;
+  reformPortrait();
 });
 const loaderEl = document.querySelector(".loader");
 const counter = loaderEl.querySelector(".counter");
@@ -433,10 +447,22 @@ function startScene(cloud) {
   let ready = reduced;
   const start = performance.now();
   let last = start;
-  let dissolveAt = 0;
-  let portraitStopped = false;
+  let dissolve = 0;
+  let dissolveTarget = 0;
+  let portraitPaused = false;
   beginDissolve = () => {
-    if (!dissolveAt) dissolveAt = performance.now();
+    dissolveTarget = 1;
+  };
+  reformPortrait = () => {
+    if (dissolve > 0.7) dissolve = 0.7;
+    dissolveTarget = 0;
+    if (!portraitPaused) return;
+    portraitPaused = false;
+    bust.visible = true;
+    light.visible = true;
+    dust.visible = false;
+    last = performance.now();
+    requestAnimationFrame(frame);
   };
 
   function frame(now) {
@@ -447,22 +473,28 @@ function startScene(cloud) {
     bustUniforms.uTime.value = t;
     dustUniforms.uTime.value = t;
     bustUniforms.uAssemble.value = assemble;
-    const dissolve = dissolveAt ? (reduced ? 1 : Math.min(1, (now - dissolveAt) / 4200)) : 0;
+    const span = dissolveTarget > dissolve ? 4.2 : 2.4;
+    if (reduced) dissolve = dissolveTarget;
+    else if (dissolve < dissolveTarget) dissolve = Math.min(1, dissolve + dt / span);
+    else if (dissolve > dissolveTarget) dissolve = Math.max(0, dissolve - dt / span);
     bustUniforms.uDissolve.value = dissolve;
     const keep = dissolve > 0 ? keptPoints(dissolve, bustLife, bustCount) : bustCount;
     if (keep !== bustGeometry.drawRange.count) bustGeometry.setDrawRange(0, keep);
     const dustOnScreen = dissolve < 0.05;
     if (dust.visible !== dustOnScreen) dust.visible = dustOnScreen;
-    if (keep === 0 || dissolve >= 1) {
-      if (!portraitStopped) {
-        portraitStopped = true;
-        stage.hidden = true;
-        bust.visible = false;
-        dust.visible = false;
-        light.visible = false;
-        window.setTimeout(releasePortrait, 0);
+    if (dissolve >= 1 && dissolveTarget >= 1) {
+      bust.visible = false;
+      dust.visible = false;
+      light.visible = false;
+      if (!portraitPaused) {
+        portraitPaused = true;
+        renderer.render(scene, camera);
       }
       return;
+    }
+    if (!bust.visible) {
+      bust.visible = true;
+      light.visible = true;
     }
 
     const lightOnTarget = Math.min(1, 1.6 * assemble);
@@ -530,17 +562,6 @@ function startScene(cloud) {
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
-  }
-
-  function releasePortrait() {
-    bustGeometry.dispose();
-    dustGeometry.dispose();
-    lightGeometry.dispose();
-    bust.material.dispose();
-    dust.material.dispose();
-    light.material.dispose();
-    renderer.dispose();
-    renderer.forceContextLoss();
   }
 
   requestAnimationFrame(frame);

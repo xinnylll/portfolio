@@ -263,6 +263,10 @@ body {
   max-width: 440px;
 }
 
+.intro h1 {
+  margin: 0;
+}
+
 .name,
 .role,
 .bio,
@@ -271,11 +275,26 @@ body {
 }
 
 .name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font-family: var(--font-serif);
   font-weight: 400;
   font-size: clamp(44px, 4.4vw, 60px);
   letter-spacing: -0.03em;
   line-height: 0.95;
+  text-align: left;
+  pointer-events: none;
+}
+
+.page[data-phase="ready"] .name {
+  pointer-events: auto;
+}
+
+.name:hover,
+.name:focus-visible {
+  color: #fff;
 }
 
 .role {
