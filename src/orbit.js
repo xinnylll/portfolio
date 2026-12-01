@@ -30,9 +30,8 @@ const WORKS = [
   },
 ];
 
-const CARDS = WORKS;
-
-const N = CARDS.length;
+const COPIES = 3;
+const N = WORKS.length * COPIES;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
 export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
@@ -99,35 +98,56 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     { passive: false },
   );
 
+  let press = null;
+
   wall.addEventListener("pointerdown", (event) => {
-    if (expansion < 1) return;
+    if (reader.isOpen() || expansion < 1) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    if (event.pointerType === "touch" && event.target.closest(".card")) return;
+    press = {
+      id: event.pointerId,
+      card: event.target.closest(".card"),
+    };
     dragging = true;
     dragMoved = false;
     dragX = event.clientX;
     dragY = event.clientY;
     dragRot = rotTarget;
-    wall.classList.add("grabbing");
-    wall.setPointerCapture(event.pointerId);
   });
   wall.addEventListener("pointermove", (event) => {
-    if (!dragging) return;
+    if (!dragging || !press || event.pointerId !== press.id) return;
     const dx = event.clientX - dragX;
     const dy = event.clientY - dragY;
-    if (Math.hypot(dx, dy) > 4) dragMoved = true;
+    if (!dragMoved && Math.hypot(dx, dy) <= 8) return;
+    if (!dragMoved) {
+      dragMoved = true;
+      wall.classList.add("grabbing");
+      wall.setPointerCapture(event.pointerId);
+    }
     const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
     rotTarget = dragRot + 0.16 * delta;
   });
   const endDrag = (event) => {
-    if (!dragging) return;
+    if (!dragging || !press || event.pointerId !== press.id) return;
+    const card = press.card;
+    const moved = dragMoved;
     dragging = false;
+    press = null;
     wall.classList.remove("grabbing");
-    if (dragMoved) blockClickUntil = performance.now() + 50;
     if (wall.hasPointerCapture(event.pointerId)) wall.releasePointerCapture(event.pointerId);
+    if (moved) {
+      blockClickUntil = performance.now() + 80;
+      return;
+    }
+    openCard(card);
   };
   wall.addEventListener("pointerup", endDrag);
   wall.addEventListener("pointercancel", endDrag);
+
+  function openCard(card) {
+    if (!card?._work || !released || reader.isOpen()) return;
+    if (performance.now() < blockClickUntil) return;
+    reader.open(card._work, card);
+  }
 
   requestAnimationFrame(tick);
 
@@ -317,10 +337,11 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   }
 
   function makeCard(slot) {
-    const item = CARDS[slot];
+    const item = WORKS[slot % WORKS.length];
     const width = 284;
     const el = document.createElement("div");
     el.className = "card";
+    el._work = item;
     el.tabIndex = 0;
     el.setAttribute("role", "button");
     el.setAttribute("aria-label", `${item.title}. Open the case study.`);
@@ -355,21 +376,17 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     const mark = document.createElement("i");
     const num = document.createElement("span");
     num.className = "num";
-    num.textContent = `No. ${String(slot + 1).padStart(2, "0")}`;
+    num.textContent = `No. ${String((slot % WORKS.length) + 1).padStart(2, "0")}`;
     chip.append(mark, num);
     face.appendChild(chip);
     tilt.append(frame, face);
     el.appendChild(tilt);
 
-    const openWork = () => {
-      if (performance.now() < blockClickUntil || !released) return;
-      reader.open(item, el);
-    };
-    el.addEventListener("click", openWork);
+    el.addEventListener("click", () => openCard(el));
     el.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
-      openWork();
+      openCard(el);
     });
     el.addEventListener("pointerenter", () => {
       hovered = card;
