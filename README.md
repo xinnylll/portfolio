@@ -15,6 +15,6 @@ The dev server prints a local address. The page streams the model, so the loader
 
 ## Published site
 
-Pushes to `main` build and publish the [GitHub Pages site](https://xinnylll.github.io/Xinyuan-Lan_portfolio2/).
+Pushes to `master` build and publish the [GitHub Pages site](https://xinnylll.github.io/portfolio/).
 
 Vite bundles the portrait model with the site. Three.js 0.170.0 loads from jsDelivr. Reduced motion skips the flight, the shine, and the head turn.
