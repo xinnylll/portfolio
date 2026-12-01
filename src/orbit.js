@@ -205,10 +205,17 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
       wall.classList.toggle("is-forming", !flat);
     }
 
-    lens.style.perspective = `${perspective * A}px`;
-    lens.style.perspectiveOrigin = `50% calc(50% + ${introOff * (1 - e)}px)`;
-    ring.style.top = "50%";
-    ring.style.transform = `translate3d(${introX}px, ${introOffset}px, 0) rotateZ(${roll}deg) rotateX(${tilt}deg) scale3d(${A}, ${A}, ${A})`;
+    writeStyle(lens, "perspective", `${Math.round(perspective * A)}px`);
+    writeStyle(lens, "perspectiveOrigin", `50% calc(50% + ${Math.round(introOff * (1 - e))}px)`);
+    if (ring._top !== "50%") {
+      ring._top = "50%";
+      ring.style.top = "50%";
+    }
+    writeStyle(
+      ring,
+      "transform",
+      `translate3d(${px(introX)}px, ${px(introOffset)}px, 0) rotateZ(${px(roll)}deg) rotateX(${px(tilt)}deg) scale3d(${px(A)}, ${px(A)}, ${px(A)})`,
+    );
 
     for (let slot = 0; slot < N; slot += 1) {
       const card = cards[slot];
@@ -216,12 +223,29 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
       const placed = placeCard(angle, formation, radius);
       const hidden =
         placed.z * Math.cos(tiltRad) >= perspective - 70 || (flat && Math.abs(angle) > 96);
-      const visibility = hidden ? "hidden" : "visible";
+      const shown = hidden ? 0 : placed.appear;
+      const opacity = shown >= 0.999 ? "1" : shown <= 0.001 ? "0" : shown.toFixed(3);
+      if (card.opacity !== opacity) {
+        card.opacity = opacity;
+        card.el.style.opacity = opacity;
+      }
+      // Keep every card mounted while they sweep in. Toggling visibility
+      // as each one appears allocates a layer and is what makes the entrance hitch.
+      const visibility = flat && hidden ? "hidden" : "visible";
+      if (card.visibility !== visibility) {
+        card.visibility = visibility;
+        card.el.style.visibility = visibility;
+      }
       const events = flat ? "auto" : "none";
-      card.el.style.opacity = String(placed.appear);
-      if (card.el.style.visibility !== visibility) card.el.style.visibility = visibility;
-      if (card.el.style.pointerEvents !== events) card.el.style.pointerEvents = events;
-      card.el.style.transform = `translate3d(${placed.x}px, 0, ${placed.z}px) rotateY(${placed.yaw}deg) scale(${cardScale})`;
+      if (card.events !== events) {
+        card.events = events;
+        card.el.style.pointerEvents = events;
+      }
+      const transform = `translate3d(${px(placed.x)}px, 0, ${px(placed.z)}px) rotateY(${px(placed.yaw)}deg) scale(${px(cardScale)})`;
+      if (card.transform !== transform) {
+        card.transform = transform;
+        card.el.style.transform = transform;
+      }
       const flip = placed.z > (radius * radius) / perspective;
       if (card.flipped !== flip) {
         card.flipped = flip;
@@ -232,13 +256,29 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
         card.targetRy = 0;
         card.targetTz = 0;
       }
-      const step = 0.0167;
-      if (!reduce.matches) {
-        spring(card.rx, card.targetRx, 180, 24, 1, step);
-        spring(card.ry, card.targetRy, 180, 24, 1, step);
-        spring(card.tz, card.targetTz, 180, 24, 1, step);
+      const tiltIdle =
+        card.targetRx === 0 &&
+        card.targetRy === 0 &&
+        card.targetTz === 0 &&
+        card.rx.x === 0 &&
+        card.ry.x === 0 &&
+        card.tz.x === 0 &&
+        card.rx.v === 0 &&
+        card.ry.v === 0 &&
+        card.tz.v === 0;
+      if (!tiltIdle) {
+        if (!reduce.matches) {
+          const step = 0.0167;
+          spring(card.rx, card.targetRx, 180, 24, 1, step);
+          spring(card.ry, card.targetRy, 180, 24, 1, step);
+          spring(card.tz, card.targetTz, 180, 24, 1, step);
+        }
+        const tiltTf = `rotateX(${px(card.rx.x)}deg) rotateY(${px(card.ry.x)}deg) translateZ(${px(card.tz.x)}px)`;
+        if (card.tiltTf !== tiltTf) {
+          card.tiltTf = tiltTf;
+          card.tilt.style.transform = tiltTf;
+        }
       }
-      card.tilt.style.transform = `rotateX(${card.rx.x}deg) rotateY(${card.ry.x}deg) translateZ(${card.tz.x}px)`;
       card.lit = flat && pointerX >= 0 && !hidden;
     }
     if (flat && pointerX >= 0) {
@@ -273,6 +313,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     }
     el.style.width = `${width}px`;
     el.style.left = `${-width / 2}px`;
+    el.style.opacity = "0";
 
     const tilt = document.createElement("div");
     tilt.className = "tilt";
@@ -352,6 +393,16 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     ring.appendChild(el);
     return card;
   }
+}
+
+function writeStyle(el, prop, value) {
+  if (el[`_${prop}`] === value) return;
+  el[`_${prop}`] = value;
+  el.style[prop] = value;
+}
+
+function px(value) {
+  return Math.round(value * 100) / 100;
 }
 
 function slotAngle(slot, rotation) {

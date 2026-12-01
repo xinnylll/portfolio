@@ -79,17 +79,23 @@ html:has(.scene) body {
   cursor: grabbing;
 }
 
-.wall.is-forming .ring,
-.wall.is-forming .card,
-.wall.is-forming .tilt {
+.wall.is-forming .ring {
   will-change: transform;
 }
 
-.wall.is-forming .card::after {
-  opacity: 0;
+.wall.is-forming .card {
+  will-change: transform, opacity;
+  contain: layout style;
 }
 
-.wall.is-forming .frame {
+.wall.is-forming .frame,
+.wall.is-forming .chip,
+.wall.is-forming .card::after,
+.wall.is-forming .face::before {
+  display: none;
+}
+
+.wall.is-forming .face {
   box-shadow: none;
 }
 

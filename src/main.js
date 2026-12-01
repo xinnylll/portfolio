@@ -451,7 +451,8 @@ function startScene(cloud) {
     bustUniforms.uDissolve.value = dissolve;
     const keep = dissolve > 0 ? keptPoints(dissolve, bustLife, bustCount) : bustCount;
     if (keep !== bustGeometry.drawRange.count) bustGeometry.setDrawRange(0, keep);
-    dust.visible = dissolve < 0.05;
+    const dustOnScreen = dissolve < 0.05;
+    if (dust.visible !== dustOnScreen) dust.visible = dustOnScreen;
     if (keep === 0 || dissolve >= 1) {
       if (!portraitStopped) {
         portraitStopped = true;
