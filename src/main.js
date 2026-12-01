@@ -317,6 +317,8 @@ function startScene(cloud) {
   bustGeometry.setAttribute("aRand", new THREE.BufferAttribute(cloud.aRand, 1));
   bustGeometry.setAttribute("aShade", new THREE.BufferAttribute(cloud.aShade, 2));
   bustGeometry.setAttribute("aPart", new THREE.BufferAttribute(cloud.aPart, 1));
+  const bustLife = orderBust(bustGeometry);
+  const bustCount = bustLife.length;
   bustGeometry.computeBoundingSphere();
   const bust = new THREE.Points(bustGeometry, pointsMaterial(bustUniforms, bustVertex, bustFragment));
   bust.frustumCulled = false;
@@ -445,18 +447,17 @@ function startScene(cloud) {
     bustUniforms.uAssemble.value = assemble;
     const dissolve = dissolveAt ? (reduced ? 1 : Math.min(1, (now - dissolveAt) / 4200)) : 0;
     bustUniforms.uDissolve.value = dissolve;
-    if (dissolve >= 1) {
+    const keep = dissolve > 0 ? keptPoints(dissolve, bustLife, bustCount) : bustCount;
+    if (keep !== bustGeometry.drawRange.count) bustGeometry.setDrawRange(0, keep);
+    dust.visible = dissolve < 0.05;
+    if (keep === 0 || dissolve >= 1) {
       if (!portraitStopped) {
         portraitStopped = true;
         stage.hidden = true;
-        bustGeometry.dispose();
-        dustGeometry.dispose();
-        lightGeometry.dispose();
-        bust.material.dispose();
-        dust.material.dispose();
-        light.material.dispose();
-        renderer.dispose();
-        renderer.forceContextLoss();
+        bust.visible = false;
+        dust.visible = false;
+        light.visible = false;
+        window.setTimeout(releasePortrait, 0);
       }
       return;
     }
@@ -528,7 +529,60 @@ function startScene(cloud) {
     requestAnimationFrame(frame);
   }
 
+  function releasePortrait() {
+    bustGeometry.dispose();
+    dustGeometry.dispose();
+    lightGeometry.dispose();
+    bust.material.dispose();
+    dust.material.dispose();
+    light.material.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+
   requestAnimationFrame(frame);
+}
+
+function orderBust(geometry) {
+  const count = geometry.getAttribute("position").count;
+  const rand = geometry.getAttribute("aRand");
+  const order = new Uint32Array(count);
+  const life = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    order[i] = i;
+    const spun = Math.sin(rand.getX(i) * 91.7) * 43758.5453;
+    life[i] = spun - Math.floor(spun);
+  }
+  order.sort((a, b) => life[b] - life[a]);
+  for (const name of ["position", "normal", "aRand", "aShade", "aPart"]) {
+    const attr = geometry.getAttribute(name);
+    const item = attr.itemSize;
+    const src = attr.array;
+    const dst = new src.constructor(src.length);
+    for (let i = 0; i < count; i++) {
+      const from = order[i] * item;
+      const to = i * item;
+      for (let k = 0; k < item; k++) dst[to + k] = src[from + k];
+    }
+    geometry.setAttribute(name, new THREE.BufferAttribute(dst, item));
+  }
+  const ordered = new Float32Array(count);
+  for (let i = 0; i < count; i++) ordered[i] = life[order[i]];
+  return ordered;
+}
+
+function keptPoints(dissolve, life, count) {
+  if (dissolve <= 0.64) return count;
+  const cut = (dissolve - 0.64) / 0.2;
+  if (cut >= 1) return 0;
+  let lo = 0;
+  let hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (life[mid] >= cut) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
 async function main() {

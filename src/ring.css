@@ -79,6 +79,20 @@ html:has(.scene) body {
   cursor: grabbing;
 }
 
+.wall.is-forming .ring,
+.wall.is-forming .card,
+.wall.is-forming .tilt {
+  will-change: transform;
+}
+
+.wall.is-forming .card::after {
+  opacity: 0;
+}
+
+.wall.is-forming .frame {
+  box-shadow: none;
+}
+
 .lens {
   position: absolute;
   inset: -100vh 0;

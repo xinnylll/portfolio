@@ -40,10 +40,16 @@ export function mountAtmosphere(host) {
   observer.observe(canvas);
 
   function update({ x, y, expansion, hoverRect, dt, reduced, active }) {
-    const shown = active ? clamp((expansion - 0.15) / 0.7, 0, 1) : 0;
-    canvas.style.opacity = String(shown);
+    const shown = active ? clamp((expansion - 0.86) / 0.14, 0, 1) : 0;
+    if (canvas._shown !== shown) {
+      canvas._shown = shown;
+      canvas.style.opacity = String(shown);
+    }
     const onDot = shown > 0.4 && x >= 0;
-    dot.classList.toggle("on", onDot);
+    if (dot._on !== onDot) {
+      dot._on = onDot;
+      dot.classList.toggle("on", onDot);
+    }
     if (onDot) dot.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     if (!ctx || shown <= 0) return;
 

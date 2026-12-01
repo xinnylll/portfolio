@@ -25,7 +25,7 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
 export function mountSurround(host, { onSurrounded } = {}) {
   const wall = document.createElement("div");
-  wall.className = "wall";
+  wall.className = "wall is-forming";
   const lens = document.createElement("div");
   lens.className = "lens";
   const ring = document.createElement("div");
@@ -40,6 +40,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
   let formation = 0;
   let expansion = 0;
   let expandAt = 0;
+  let holdUntil = 0;
   let formLock = false;
   const started = performance.now();
   let rotTarget = 0;
@@ -129,13 +130,14 @@ export function mountSurround(host, { onSurrounded } = {}) {
     if (!reduce.matches && !formLock) formation = clamp((now - started) / 1800, 0, 1);
     if (!holdArmed && formation >= 1 && !reduce.matches) {
       holdArmed = true;
-      window.setTimeout(() => {
-        expandAt = performance.now();
-        expanding = true;
-        releasePerson();
-      }, 700);
+      holdUntil = now + 700;
     }
-    if (expanding) expansion = easeLevel(clamp((now - expandAt) / 1900, 0, 1));
+    if (holdArmed && !expanding && now >= holdUntil) {
+      expandAt = now;
+      expanding = true;
+      releasePerson();
+    }
+    if (expanding) expansion = easeLevel(clamp((now - expandAt) / 2200, 0, 1));
 
     if (hovered && hovered.el.style.visibility === "hidden") hovered = null;
     const lookTarget =
@@ -188,7 +190,11 @@ export function mountSurround(host, { onSurrounded } = {}) {
     const introOffset = introOff * (1 - e) + anchorY * A;
     const introX = 160 * Math.sin((roll * Math.PI) / 180) * A;
     const flat = e > 0.98;
-    wall.classList.toggle("is-live", flat);
+    if (wall._flat !== flat) {
+      wall._flat = flat;
+      wall.classList.toggle("is-live", flat);
+      wall.classList.toggle("is-forming", !flat);
+    }
 
     lens.style.perspective = `${perspective * A}px`;
     lens.style.perspectiveOrigin = `50% calc(50% + ${introOff * (1 - e)}px)`;
