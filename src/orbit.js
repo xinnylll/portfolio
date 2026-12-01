@@ -1,19 +1,36 @@
 import { mountAtmosphere } from "./atmosphere.js";
-import acticraft from "./assets/works/acticraft.jpg";
-import groundedCaption from "./assets/works/grounded-caption.jpg";
-import synthGrid from "./assets/works/synth-grid.jpg";
-import paws from "./assets/works/paws-across-distance.jpg";
-import fitmatch from "./assets/works/fitmatch.jpg";
+import { mountCase } from "./case.js";
+
+function deck(files) {
+  return Object.keys(files)
+    .sort()
+    .map((key) => files[key]);
+}
 
 const WORKS = [
-  { image: acticraft, title: "ActiCraft", href: "" },
-  { image: groundedCaption, title: "Grounded Caption", href: "" },
-  { image: synthGrid, title: "Synth Grid", href: "" },
-  { image: paws, title: "Paws Across Distance", href: "" },
-  { image: fitmatch, title: "FitMatch", href: "" },
+  {
+    title: "ActiCraft",
+    pages: deck(import.meta.glob("./assets/works/acticraft/*.jpg", { eager: true, import: "default" })),
+  },
+  {
+    title: "Grounded Caption",
+    pages: deck(import.meta.glob("./assets/works/grounded-caption/*.jpg", { eager: true, import: "default" })),
+  },
+  {
+    title: "Synth Grid",
+    pages: deck(import.meta.glob("./assets/works/synth-grid/*.jpg", { eager: true, import: "default" })),
+  },
+  {
+    title: "Paws Across Distance",
+    pages: deck(import.meta.glob("./assets/works/paws-across-distance/*.jpg", { eager: true, import: "default" })),
+  },
+  {
+    title: "FitMatch",
+    pages: deck(import.meta.glob("./assets/works/fitmatch/*.jpg", { eager: true, import: "default" })),
+  },
 ];
 
-const CARDS = Array.from({ length: 15 }, (_, slot) => WORKS[slot % WORKS.length]);
+const CARDS = WORKS;
 
 const N = CARDS.length;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -28,6 +45,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   lens.appendChild(ring);
   wall.appendChild(lens);
   host.appendChild(wall);
+  const reader = mountCase(document.querySelector(".page"));
 
   let released = false;
   let appeared = false;
@@ -71,7 +89,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   window.addEventListener(
     "wheel",
     (event) => {
-      if (expansion < 1 || event.ctrlKey || event.metaKey) return;
+      if (reader.isOpen() || expansion < 1 || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       let delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
       if (event.deltaMode === 1) delta *= 16;
@@ -181,7 +199,8 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     const roll = -20 * (1 - e);
     const tiltRad = (tilt * Math.PI) / 180;
     const startRadius = innerWidth < 700 ? 420 : 640;
-    const radius = startRadius + (1800 - startRadius) * e;
+    const endRadius = N <= 6 ? 720 : 1800;
+    const radius = startRadius + (endRadius - startRadius) * e;
     const anchorY =
       -radius * Math.sin(tiltRad) + startRadius * Math.sin((-22 * Math.PI) / 180) * (1 - e);
     const perspective = 1000 + (760 - 1000) * e;
@@ -216,8 +235,9 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
       const card = cards[slot];
       const angle = slotAngle(slot, rot.x + look);
       const placed = placeCard(angle, formation, radius);
+      const edge = N <= 6 ? 130 : 96;
       const hidden =
-        placed.z * Math.cos(tiltRad) >= perspective - 70 || (flat && Math.abs(angle) > 96);
+        placed.z * Math.cos(tiltRad) >= perspective - 70 || (flat && Math.abs(angle) > edge);
       const shown = hidden ? 0 : placed.appear;
       const opacity = shown >= 0.999 ? "1" : shown <= 0.001 ? "0" : shown.toFixed(3);
       if (card.opacity !== opacity) {
@@ -299,13 +319,11 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   function makeCard(slot) {
     const item = CARDS[slot];
     const width = 284;
-    const el = document.createElement(item.href ? "a" : "div");
+    const el = document.createElement("div");
     el.className = "card";
-    if (item.href) {
-      el.href = item.href;
-      el.target = "_blank";
-      el.rel = "noopener";
-    }
+    el.tabIndex = 0;
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", `${item.title}. Open the case study.`);
     el.style.width = `${width}px`;
     el.style.left = `${-width / 2}px`;
     el.style.opacity = "0";
@@ -316,11 +334,11 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     frame.className = "frame";
     const face = document.createElement("div");
     face.className = "face";
-    if (item.image) {
+    if (item.pages[0]) {
       const image = document.createElement("img");
       image.alt = item.title || "";
       image.draggable = false;
-      image.src = item.image;
+      image.src = item.pages[0];
       face.appendChild(image);
     }
     if (item.title) {
@@ -343,14 +361,16 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     tilt.append(frame, face);
     el.appendChild(tilt);
 
-    if (item.href) {
-      el.addEventListener("click", (event) => {
-        if (performance.now() < blockClickUntil) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      });
-    }
+    const openWork = () => {
+      if (performance.now() < blockClickUntil || !released) return;
+      reader.open(item, el);
+    };
+    el.addEventListener("click", openWork);
+    el.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      openWork();
+    });
     el.addEventListener("pointerenter", () => {
       hovered = card;
     });
