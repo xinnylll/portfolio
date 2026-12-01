@@ -136,6 +136,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     const k = Math.min(dt / 16.67, 3);
 
     if (!reduce.matches && !formLock) formation = clamp((now - started) / 1800, 0, 1);
+    if (formation >= 0.35) markAppeared();
     if (!holdArmed && formation >= 1 && !reduce.matches) {
       holdArmed = true;
       holdUntil = now + 700;
@@ -146,7 +147,6 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
       releasePerson();
     }
     if (expanding) expansion = easeLevel(clamp((now - expandAt) / 2200, 0, 1));
-    if (expanding && now - expandAt >= 2200) markAppeared();
 
     if (hovered && hovered.el.style.visibility === "hidden") hovered = null;
     const lookTarget =
