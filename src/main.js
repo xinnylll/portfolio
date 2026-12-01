@@ -17,12 +17,14 @@ portfolio.addEventListener("click", () => {
   if (orbitOpen || page.dataset.phase !== "ready") return;
   orbitOpen = true;
   portfolio.setAttribute("aria-pressed", "true");
-  beginDissolve();
   const orbit = document.getElementById("orbit");
   orbit.hidden = false;
   mountSurround(orbit, {
     onSurrounded() {
       page.dataset.view = "cards";
+    },
+    onAppeared() {
+      beginDissolve();
     },
   });
 });
@@ -127,14 +129,14 @@ void main() {
   float shine = exp(-band * band * 4.0);
   b += shine * 1.3;
 
-  float scatter = smoothstep(0.34, 0.92, uDissolve);
+  float scatter = smoothstep(0.0, 0.85, uDissolve);
   float n1 = fract(sin(aRand * 12.9898) * 43758.5453);
   float n2 = fract(sin(aRand * 78.233) * 24634.6345);
   float lift = scatter * scatter;
   p += vec3((n1 - 0.5) * 1.6, 0.55 + n2, (r2 - 0.5) * 1.1) * lift * (0.45 + n1);
   p.x += sin(uTime * 1.6 + aRand * 28.0) * lift * 0.08;
   p.y += lift * 0.35;
-  float die = smoothstep(0.46 + r2 * 0.24, 0.82 + r2 * 0.16, uDissolve);
+  float die = smoothstep(0.28 + r2 * 0.18, 0.78 + r2 * 0.14, uDissolve);
 
   vBright = b;
   vAlpha = mix(0.75, 1.0, e) * (1.0 - die);
@@ -572,8 +574,8 @@ function orderBust(geometry) {
 }
 
 function keptPoints(dissolve, life, count) {
-  if (dissolve <= 0.64) return count;
-  const cut = (dissolve - 0.64) / 0.2;
+  if (dissolve <= 0.7) return count;
+  const cut = (dissolve - 0.7) / 0.15;
   if (cut >= 1) return 0;
   let lo = 0;
   let hi = count;

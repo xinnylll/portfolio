@@ -23,7 +23,7 @@ const CARDS = [
 const N = CARDS.length;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
-export function mountSurround(host, { onSurrounded } = {}) {
+export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   const wall = document.createElement("div");
   wall.className = "wall is-forming";
   const lens = document.createElement("div");
@@ -35,6 +35,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
   host.appendChild(wall);
 
   let released = false;
+  let appeared = false;
   let holdArmed = false;
   let expanding = false;
   let formation = 0;
@@ -64,6 +65,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
     formation = 1;
     expansion = 1;
     releasePerson();
+    markAppeared();
   }
 
   window.addEventListener("pointermove", (event) => {
@@ -122,6 +124,12 @@ export function mountSurround(host, { onSurrounded } = {}) {
     if (onSurrounded) onSurrounded();
   }
 
+  function markAppeared() {
+    if (appeared) return;
+    appeared = true;
+    if (onAppeared) onAppeared();
+  }
+
   function tick(now) {
     const dt = Math.min(50, now - (tick.last || now));
     tick.last = now;
@@ -138,6 +146,7 @@ export function mountSurround(host, { onSurrounded } = {}) {
       releasePerson();
     }
     if (expanding) expansion = easeLevel(clamp((now - expandAt) / 2200, 0, 1));
+    if (expanding && now - expandAt >= 2200) markAppeared();
 
     if (hovered && hovered.el.style.visibility === "hidden") hovered = null;
     const lookTarget =
