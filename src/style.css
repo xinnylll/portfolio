@@ -168,12 +168,14 @@ body {
 
 .counter {
   font-family: var(--font-mono);
-  font-size: 34px;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -60%);
+  transform: translate(-50%, -50%);
+  margin-left: 0.28em;
+  white-space: nowrap;
 }
 
 .label {
@@ -181,7 +183,7 @@ body {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  opacity: 0.5;
+  opacity: 0;
   top: 50%;
   left: 50%;
   transform: translate(-50%, 26px);
@@ -191,10 +193,14 @@ body {
 .loader.is-error .counter {
   font-size: 16px;
   letter-spacing: 0.04em;
+  text-transform: none;
+  transform: translate(-50%, -70%);
+  margin-left: 0;
   white-space: nowrap;
 }
 
 .loader.is-error .label {
+  opacity: 0.5;
   text-transform: none;
   letter-spacing: 0.04em;
 }

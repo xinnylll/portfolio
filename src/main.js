@@ -225,7 +225,6 @@ void main() {
 function setProgress(progress) {
   const clamped = Math.max(0, Math.min(1, progress));
   const pct = Math.round(clamped * 100);
-  counter.textContent = String(pct).padStart(3, "0");
   loaderEl.setAttribute("aria-valuenow", String(pct));
   for (let i = 0; i < circles.length; i++) {
     if (i / circles.length < clamped) circles[i].setAttribute("data-on", "");
