@@ -3,19 +3,6 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-
-const CDN = "https://cdn.jsdelivr.net/npm/three@0.170.0";
-
-function cdnUrl(id) {
-  if (id === "three") return `${CDN}/build/three.module.js`;
-  const prefix = "three/addons/";
-  if (id.startsWith(prefix)) return `${CDN}/examples/jsm/${id.slice(prefix.length)}`;
-  return null;
-}
-
-const threeExternal = (id) => id === "three" || id.startsWith("three/");
-
-// GitHub Pages serves this repo at /portfolio/. Local dev stays at /.
 const base = process.env.GITHUB_PAGES ? "/portfolio/" : "/";
 
 export default defineConfig({
@@ -30,9 +17,6 @@ export default defineConfig({
     port: 4731,
     strictPort: true,
   },
-  optimizeDeps: {
-    exclude: ["three"],
-  },
   build: {
     modulePreload: false,
     rollupOptions: {
@@ -40,27 +24,23 @@ export default defineConfig({
         index: resolve(root, "index.html"),
         ring: resolve(root, "ring.html"),
       },
-      external: threeExternal,
     },
   },
   plugins: [
     {
-      name: "three-cdn-dev",
-      apply: "serve",
-      enforce: "pre",
-      resolveId(id) {
-        const url = cdnUrl(id);
-        if (!url) return null;
-        return { id: url, external: true };
-      },
-    },
-    {
-      name: "three-external-build",
-      apply: "build",
-      enforce: "pre",
-      resolveId(id) {
-        if (!threeExternal(id)) return null;
-        return { id, external: true };
+      name: "preload-portrait",
+      transformIndexHtml: {
+        order: "post",
+        handler(html, ctx) {
+          if (ctx.server) {
+            return html.replace("__PORTRAIT_BIN__", "/src/assets/portrait.bin");
+          }
+          const asset = Object.values(ctx.bundle ?? {}).find(
+            (item) => item.type === "asset" && item.fileName?.endsWith(".bin"),
+          );
+          if (!asset) return html;
+          return html.replace("__PORTRAIT_BIN__", `${base}${asset.fileName}`);
+        },
       },
     },
   ],

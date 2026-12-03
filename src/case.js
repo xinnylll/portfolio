@@ -12,7 +12,7 @@ export function mountCase(page) {
     </header>
     <figure class="case-stage">
       <button class="case-nav prev" type="button" aria-label="Previous page">‹</button>
-      <img alt="" draggable="false" />
+      <img alt="" draggable="false" decoding="async" />
       <button class="case-nav next" type="button" aria-label="Next page">›</button>
     </figure>
   `;
@@ -29,6 +29,7 @@ export function mountCase(page) {
   let opener = null;
   let wheelLock = 0;
   let touchX = 0;
+  let shown = 0;
 
   function isOpen() {
     return !root.hidden;
@@ -37,12 +38,23 @@ export function mountCase(page) {
   function show(nextIndex) {
     index = nextIndex;
     const src = work.pages[index];
-    image.src = src;
+    const token = ++shown;
+    const preview = index === 0 && work.cover && work.cover !== src ? work.cover : "";
+    image.src = preview || src;
     image.alt = `${work.title}, page ${index + 1} of ${work.pages.length}`;
     title.textContent = work.title;
     count.textContent = `${String(index + 1).padStart(2, "0")} / ${String(work.pages.length).padStart(2, "0")}`;
     prev.disabled = index === 0;
     next.disabled = index === work.pages.length - 1;
+    if (preview) {
+      const full = new Image();
+      full.decoding = "async";
+      full.onload = () => {
+        if (token !== shown || !work || index !== nextIndex) return;
+        image.src = src;
+      };
+      full.src = src;
+    }
     warm(index);
   }
 

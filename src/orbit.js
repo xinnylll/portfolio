@@ -10,22 +10,27 @@ function deck(files) {
 const WORKS = [
   {
     title: "ActiCraft",
+    cover: new URL("./assets/works/covers/acticraft.webp", import.meta.url).href,
     pages: deck(import.meta.glob("./assets/works/acticraft/*.webp", { eager: true, import: "default" })),
   },
   {
     title: "Grounded Caption",
+    cover: new URL("./assets/works/covers/grounded-caption.webp", import.meta.url).href,
     pages: deck(import.meta.glob("./assets/works/grounded-caption/*.webp", { eager: true, import: "default" })),
   },
   {
     title: "Synth Grid",
+    cover: new URL("./assets/works/covers/synth-grid.webp", import.meta.url).href,
     pages: deck(import.meta.glob("./assets/works/synth-grid/*.webp", { eager: true, import: "default" })),
   },
   {
     title: "Paws Across Distance",
+    cover: new URL("./assets/works/covers/paws-across-distance.webp", import.meta.url).href,
     pages: deck(import.meta.glob("./assets/works/paws-across-distance/*.webp", { eager: true, import: "default" })),
   },
   {
     title: "FitMatch",
+    cover: new URL("./assets/works/covers/fitmatch.webp", import.meta.url).href,
     pages: deck(import.meta.glob("./assets/works/fitmatch/*.webp", { eager: true, import: "default" })),
   },
 ];
@@ -359,11 +364,12 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     frame.className = "frame";
     const face = document.createElement("div");
     face.className = "face";
-    if (item.pages[0]) {
+    if (item.cover || item.pages[0]) {
       const image = document.createElement("img");
       image.alt = item.title || "";
       image.draggable = false;
-      image.src = item.pages[0];
+      image.decoding = "async";
+      image.src = item.cover || item.pages[0];
       face.appendChild(image);
     }
     if (item.title) {

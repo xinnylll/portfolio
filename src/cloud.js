@@ -1,3 +1,5 @@
+// Sampler used only to bake src/assets/portrait.bin.
+// Regenerate with: node scripts/bake-portrait.mjs
 import * as THREE from "three";
 import { MeshSurfaceSampler } from "three/addons/math/MeshSurfaceSampler.js";
 

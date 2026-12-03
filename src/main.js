@@ -1,10 +1,22 @@
-import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { buildCloud } from "./cloud.js";
-import { mountSurround } from "./orbit.js";
-import modelUrl from "./assets/portrait.glb?url";
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Float32BufferAttribute,
+  PerspectiveCamera,
+  Plane,
+  Points,
+  Raycaster,
+  Scene,
+  ShaderMaterial,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { decodePortrait } from "./portrait.js";
+import portraitUrl from "./assets/portrait.bin?url";
 
-const FALLBACK_BYTES = 1.5 * 1024 * 1024;
+const FALLBACK_BYTES = 2 * 1024 * 1024;
 
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -15,21 +27,41 @@ const nameButton = document.querySelector(".name");
 const orbit = document.getElementById("orbit");
 let orbitOpen = false;
 let orbitHandle = null;
+let orbitModule = null;
 let beginDissolve = () => {};
 let reformPortrait = () => {};
+
+function loadOrbit() {
+  orbitModule ??= import("./orbit.js");
+  return orbitModule;
+}
+
 portfolio.addEventListener("click", () => {
   if (orbitOpen || page.dataset.phase !== "ready") return;
   orbitOpen = true;
   portfolio.setAttribute("aria-pressed", "true");
   orbit.hidden = false;
-  orbitHandle = mountSurround(orbit, {
-    onSurrounded() {
-      page.dataset.view = "cards";
-    },
-    onAppeared() {
-      beginDissolve();
-    },
-  });
+  const pending = {};
+  orbitHandle = pending;
+  loadOrbit()
+    .then(({ mountSurround }) => {
+      if (orbitHandle !== pending) return;
+      orbitHandle = mountSurround(orbit, {
+        onSurrounded() {
+          page.dataset.view = "cards";
+        },
+        onAppeared() {
+          beginDissolve();
+        },
+      });
+    })
+    .catch(() => {
+      if (orbitHandle !== pending) return;
+      orbitHandle = null;
+      orbitOpen = false;
+      portfolio.removeAttribute("aria-pressed");
+      orbit.hidden = true;
+    });
 });
 nameButton.addEventListener("click", () => {
   if (!orbitOpen) return;
@@ -47,9 +79,9 @@ const counter = loaderEl.querySelector(".counter");
 const label = loaderEl.querySelector(".label");
 const circles = [...loaderEl.querySelectorAll("circle")];
 
-const INK = new THREE.Vector3(0.7, 0.84, 1);
-const SAGE = new THREE.Vector3(0.86, 0.94, 1);
-const CREAM = new THREE.Vector3(0.94, 0.97, 1);
+const INK = new Vector3(0.7, 0.84, 1);
+const SAGE = new Vector3(0.86, 0.94, 1);
+const CREAM = new Vector3(0.94, 0.97, 1);
 
 const bustVertex = /* glsl */ `
 attribute float aRand;
@@ -254,14 +286,8 @@ function showError() {
   label.textContent = "Refresh to try again";
 }
 
-function delay(ms) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
 async function loadBuffer(onProgress) {
-  const response = await fetch(modelUrl);
+  const response = await fetch(portraitUrl, { priority: "high" });
   if (!response.ok) throw new Error("load");
   if (!response.body) {
     const buffer = await response.arrayBuffer();
@@ -290,27 +316,28 @@ async function loadBuffer(onProgress) {
 }
 
 function pointsMaterial(uniforms, vertexShader, fragmentShader) {
-  return new THREE.ShaderMaterial({
+  return new ShaderMaterial({
     uniforms,
     vertexShader,
     fragmentShader,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: AdditiveBlending,
   });
 }
 
 function startScene(cloud) {
-  const renderer = new THREE.WebGLRenderer({
+  loadOrbit();
+  const renderer = new WebGLRenderer({
     antialias: false,
     powerPreference: "high-performance",
   });
   renderer.setClearColor(0x000000, 1);
   stage.appendChild(renderer.domElement);
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  const target = new THREE.Vector3(0, -0.15, 0);
-  const scene = new THREE.Scene();
+  const camera = new PerspectiveCamera(30, 1, 0.1, 100);
+  const target = new Vector3(0, -0.15, 0);
+  const scene = new Scene();
 
   const bustUniforms = {
     uTime: { value: 0 },
@@ -318,25 +345,25 @@ function startScene(cloud) {
     uSize: { value: 11 },
     uGlint: { value: -9 },
     uShine: { value: 99 },
-    uHead: { value: new THREE.Vector2(0, 0) },
-    uLight: { value: new THREE.Vector3(-1.4, 1.2, 1.6) },
-    uRingCenter: { value: new THREE.Vector3(0, -0.15, 0) },
+    uHead: { value: new Vector2(0, 0) },
+    uLight: { value: new Vector3(-1.4, 1.2, 1.6) },
+    uRingCenter: { value: new Vector3(0, -0.15, 0) },
     uRingRadius: { value: 1 },
     uInk: { value: INK },
     uBlue: { value: SAGE },
     uCream: { value: CREAM },
     uDissolve: { value: 0 },
   };
-  const bustGeometry = new THREE.BufferGeometry();
-  bustGeometry.setAttribute("position", new THREE.BufferAttribute(cloud.position, 3));
-  bustGeometry.setAttribute("normal", new THREE.BufferAttribute(cloud.normal, 3));
-  bustGeometry.setAttribute("aRand", new THREE.BufferAttribute(cloud.aRand, 1));
-  bustGeometry.setAttribute("aShade", new THREE.BufferAttribute(cloud.aShade, 2));
-  bustGeometry.setAttribute("aPart", new THREE.BufferAttribute(cloud.aPart, 1));
+  const bustGeometry = new BufferGeometry();
+  bustGeometry.setAttribute("position", new BufferAttribute(cloud.position, 3));
+  bustGeometry.setAttribute("normal", new BufferAttribute(cloud.normal, 3));
+  bustGeometry.setAttribute("aRand", new BufferAttribute(cloud.aRand, 1));
+  bustGeometry.setAttribute("aShade", new BufferAttribute(cloud.aShade, 2));
+  bustGeometry.setAttribute("aPart", new BufferAttribute(cloud.aPart, 1));
   const bustLife = orderBust(bustGeometry);
   const bustCount = bustLife.length;
   bustGeometry.computeBoundingSphere();
-  const bust = new THREE.Points(bustGeometry, pointsMaterial(bustUniforms, bustVertex, bustFragment));
+  const bust = new Points(bustGeometry, pointsMaterial(bustUniforms, bustVertex, bustFragment));
   bust.frustumCulled = false;
   scene.add(bust);
 
@@ -344,9 +371,9 @@ function startScene(cloud) {
     uSize: { value: 240 },
     uOn: { value: reduced ? 1 : 0 },
   };
-  const lightGeometry = new THREE.BufferGeometry();
-  lightGeometry.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3));
-  const light = new THREE.Points(lightGeometry, pointsMaterial(lightUniforms, lightVertex, lightFragment));
+  const lightGeometry = new BufferGeometry();
+  lightGeometry.setAttribute("position", new Float32BufferAttribute([0, 0, 0], 3));
+  const light = new Points(lightGeometry, pointsMaterial(lightUniforms, lightVertex, lightFragment));
   light.frustumCulled = false;
   light.position.set(-1.4, 1.2, 1.6);
   scene.add(light);
@@ -360,16 +387,16 @@ function startScene(cloud) {
     dustPosition[i * 3 + 2] = -6 + Math.random() * 8;
     dustRand[i] = Math.random();
   }
-  const dustGeometry = new THREE.BufferGeometry();
-  dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPosition, 3));
-  dustGeometry.setAttribute("aRand", new THREE.BufferAttribute(dustRand, 1));
+  const dustGeometry = new BufferGeometry();
+  dustGeometry.setAttribute("position", new BufferAttribute(dustPosition, 3));
+  dustGeometry.setAttribute("aRand", new BufferAttribute(dustRand, 1));
   const dustUniforms = {
     uTime: { value: 0 },
     uSize: { value: 22 },
     uOn: { value: reduced ? 1 : 0 },
     uInk: { value: INK },
   };
-  const dust = new THREE.Points(dustGeometry, pointsMaterial(dustUniforms, dustVertex, dustFragment));
+  const dust = new Points(dustGeometry, pointsMaterial(dustUniforms, dustVertex, dustFragment));
   dust.frustumCulled = false;
   scene.add(dust);
 
@@ -397,14 +424,14 @@ function startScene(cloud) {
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
 
-  const raycaster = new THREE.Raycaster();
-  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -2.6);
-  const ndc = new THREE.Vector2();
-  const hit = new THREE.Vector3();
-  const lightPos = new THREE.Vector3(-1.4, 1.2, 1.6);
-  const lightTarget = new THREE.Vector3();
-  const head = new THREE.Vector2(0, 0);
-  const headTarget = new THREE.Vector2(0, 0);
+  const raycaster = new Raycaster();
+  const plane = new Plane(new Vector3(0, 0, 1), -2.6);
+  const ndc = new Vector2();
+  const hit = new Vector3();
+  const lightPos = new Vector3(-1.4, 1.2, 1.6);
+  const lightTarget = new Vector3();
+  const head = new Vector2(0, 0);
+  const headTarget = new Vector2(0, 0);
   let pointerOn = false;
   let pointerNdcX = 0;
   let pointerNdcY = 0;
@@ -588,7 +615,7 @@ function orderBust(geometry) {
       const to = i * item;
       for (let k = 0; k < item; k++) dst[to + k] = src[from + k];
     }
-    geometry.setAttribute(name, new THREE.BufferAttribute(dst, item));
+    geometry.setAttribute(name, new BufferAttribute(dst, item));
   }
   const ordered = new Float32Array(count);
   for (let i = 0; i < count; i++) ordered[i] = life[order[i]];
@@ -612,16 +639,8 @@ function keptPoints(dissolve, life, count) {
 async function main() {
   try {
     const buffer = await loadBuffer(setProgress);
-    const gltf = await new GLTFLoader().parseAsync(buffer, "");
-    let mesh = null;
-    gltf.scene.traverse((object) => {
-      if (!mesh && object.isMesh) mesh = object;
-    });
-    if (!mesh) throw new Error("mesh");
-    const cloud = await buildCloud(mesh);
-    if (cloud.count < 66000) throw new Error("count");
+    const cloud = decodePortrait(buffer);
     setProgress(1);
-    if (!reduced) await delay(380);
     startScene(cloud);
   } catch {
     showError();
