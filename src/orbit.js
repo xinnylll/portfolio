@@ -35,6 +35,15 @@ const WORKS = [
   },
 ];
 
+export function prefetchCovers() {
+  for (const work of WORKS) {
+    if (!work.cover) continue;
+    const image = new Image();
+    image.decoding = "async";
+    image.src = work.cover;
+  }
+}
+
 const COPIES = 3;
 const N = WORKS.length * COPIES;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -369,6 +378,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
       image.alt = item.title || "";
       image.draggable = false;
       image.decoding = "async";
+      image.fetchPriority = "high";
       image.src = item.cover || item.pages[0];
       face.appendChild(image);
     }

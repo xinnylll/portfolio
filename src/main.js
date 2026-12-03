@@ -327,7 +327,7 @@ function pointsMaterial(uniforms, vertexShader, fragmentShader) {
 }
 
 function startScene(cloud) {
-  loadOrbit();
+  loadOrbit().then((mod) => mod.prefetchCovers?.());
   const renderer = new WebGLRenderer({
     antialias: false,
     powerPreference: "high-performance",
