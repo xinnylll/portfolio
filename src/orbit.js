@@ -70,8 +70,10 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
   let holdUntil = 0;
   let formLock = false;
   const started = performance.now();
-  let rotTarget = 0;
-  const rot = { x: 0, v: 0 };
+  // Two card-steps, so No. 01–05 read left to right across the settled row.
+  const rest = (2 * 360) / N;
+  let rotTarget = rest;
+  const rot = { x: rest, v: 0 };
   let dragging = false;
   let dragMoved = false;
   let dragX = 0;
@@ -470,7 +472,7 @@ function px(value) {
 }
 
 function slotAngle(slot, rotation) {
-  return mod((360 * slot) / N + rotation + 180, 360) - 180;
+  return mod((-360 * slot) / N + rotation + 180, 360) - 180;
 }
 
 function placeCard(angle, formed, radius) {
