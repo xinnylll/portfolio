@@ -475,7 +475,7 @@ function slotAngle(slot, rotation) {
 
 function placeCard(angle, formed, radius) {
   const around = mod(angle + 180, 360);
-  const order = around / 360;
+  const order = 1 - around / 360;
   const t = clamp((formed - 0.7 * order) / 0.3, 0, 1);
   const swept = 1 - (1 - t) ** 3;
   const yaw = -180 + around * swept;
