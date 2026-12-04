@@ -236,7 +236,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     const tilt = -22 * (1 - e);
     const roll = -20 * (1 - e);
     const tiltRad = (tilt * Math.PI) / 180;
-    const startRadius = innerWidth < 700 ? 420 : 640;
+    const startRadius = 460;
     const endRadius = N <= 6 ? 720 : 1100;
     const radius = startRadius + (endRadius - startRadius) * e;
     const anchorY =
@@ -247,7 +247,7 @@ export function mountSurround(host, { onSurrounded, onAppeared } = {}) {
     const surroundA = phone ? 0.72 : Math.min(1.05, (innerWidth - 32) / 1240, (0.66 * innerHeight) / 800);
     const finalA = phone ? 0.8 : innerHeight <= 760 ? 0.9 : 1.1;
     const A = surroundA + (finalA - surroundA) * e;
-    const introOff = 0.46 * innerHeight - innerHeight / 2;
+    const introOff = 0.44 * innerHeight - innerHeight / 2;
     const introOffset = introOff * (1 - e) + anchorY * A;
     const introX = 160 * Math.sin((roll * Math.PI) / 180) * A;
     const flat = e > 0.98;

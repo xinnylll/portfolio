@@ -79,15 +79,6 @@ html:has(.scene) body {
   cursor: grabbing;
 }
 
-.wall.is-forming .ring {
-  will-change: transform;
-}
-
-.wall.is-forming .card {
-  will-change: transform, opacity;
-  contain: layout style;
-}
-
 .wall.is-forming .frame,
 .wall.is-forming .chip,
 .wall.is-forming .card::after,
